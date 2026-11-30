@@ -6088,3 +6088,188 @@ class Xhtml2PdfIntegrationTests(TestCase):
         html = preview_resp.content.decode('utf-8')
         self.assertIn(reverse('download_invoice_pdf', args=[self.invoice.id]), html)
         self.assertIn("Download PDF", html)
+
+
+class PDFEmbeddedQRScanningTests(TestCase):
+    """
+    Task 3: Embed Dynamically Generated QR Code into PDF Invoice Layout.
+    Downloads actual PDFs, opens them with pypdf.PdfReader, extracts the embedded
+    QR image directly from the PDF stream, scans it with OpenCV QRCodeDetector,
+    and verifies invoice-specific accuracy, aspect ratio, isolation, and fallbacks.
+    """
+
+    def setUp(self):
+        import tempfile
+        self.temp_media = tempfile.mkdtemp()
+        self.client = Client()
+        self.distributor = User.objects.create(
+            name="PDF QR Tester",
+            email="pdfqr@example.com",
+            password="hashedpassword",
+            phone="9876543210",
+            distributor_id="DIST-77701",
+            company_name="Advance Billing POS",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.customer_1 = Customer.objects.create(name="Karan Malhotra", phone="9000111222")
+        self.customer_2 = Customer.objects.create(name="Sneha Verma", phone="9000333444")
+        self.product = Product.objects.create(
+            name="Bluetooth Label Printer",
+            category="Hardware",
+            price=Decimal("3000.00"),
+            stock=40,
+            gst_rate=Decimal("18.00"),
+        )
+        session = self.client.session
+        session['user_id'] = self.distributor.id
+        session['usertype'] = 'distributor'
+        session.save()
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.temp_media, ignore_errors=True)
+
+    def _scan_qr_from_pdf_bytes(self, pdf_bytes):
+        import io
+        import numpy as np
+        from PIL import Image
+        from pypdf import PdfReader
+        from billing.qr_parser import decode_qr_image_content
+
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        self.assertGreaterEqual(len(reader.pages), 1)
+        all_images = []
+        for page in reader.pages:
+            all_images.extend(page.images)
+        self.assertGreaterEqual(len(all_images), 1, "Expected embedded QR image inside downloaded PDF.")
+
+        for img_file in all_images:
+            pil_img = Image.open(io.BytesIO(img_file.data)).convert('RGB')
+            # Verify square aspect ratio (not stretched/distorted)
+            self.assertEqual(pil_img.width, pil_img.height)
+            cv_img = np.array(pil_img)[:, :, ::-1]
+            status, decoded_texts, err = decode_qr_image_content(cv_img)
+            if status == 'SUCCESS' and decoded_texts:
+                return decoded_texts[0], reader
+        self.fail("Could not scan a valid QR code from any image embedded in the PDF.")
+
+    def test_1_download_pdf_and_scan_embedded_qr_matches_saved_invoice(self):
+        import json
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            self.client.post(reverse('create_invoice'), {
+                'customer': str(self.customer_1.id),
+                'product': [str(self.product.id)],
+                'quantity': ['2'],
+                'gst': ['18'],
+                'discount': ['0'],
+            })
+            invoice_1 = Invoice.objects.order_by('-id').first()
+
+            # Stored QR already exists -> must NOT regenerate during PDF download
+            with patch('billing.views.generate_invoice_qr_code') as mock_gen:
+                pdf_resp = self.client.get(reverse('download_invoice_pdf', args=[invoice_1.id]))
+                self.assertEqual(pdf_resp.status_code, 200)
+                self.assertEqual(pdf_resp['Content-Type'], 'application/pdf')
+                mock_gen.assert_not_called()
+
+            decoded_raw, reader = self._scan_qr_from_pdf_bytes(pdf_resp.content)
+            decoded_json = json.loads(decoded_raw)
+            self.assertEqual(decoded_json['invoice_id'], invoice_1.id)
+            self.assertEqual(decoded_json['invoice_number'], invoice_1.invoice_number)
+            self.assertEqual(decoded_json['customer']['name'], "Karan Malhotra")
+            self.assertEqual(decoded_json['total_amount'], 7080.00)
+
+            pdf_text = "\n".join(p.extract_text() or '' for p in reader.pages)
+            self.assertIn(invoice_1.invoice_number, pdf_text)
+            self.assertIn("7080.00", pdf_text)
+
+    def test_2_two_invoices_embed_their_own_distinct_scannable_qrs_in_pdf(self):
+        import json
+        from django.test import override_settings
+
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            self.client.post(reverse('create_invoice'), {
+                'customer': str(self.customer_1.id),
+                'product': [str(self.product.id)],
+                'quantity': ['1'],
+                'gst': ['18'],
+                'discount': ['0'],
+            })
+            inv_1 = Invoice.objects.order_by('-id').first()
+
+            self.client.post(reverse('create_invoice'), {
+                'customer': str(self.customer_2.id),
+                'product': [str(self.product.id)],
+                'quantity': ['3'],
+                'gst': ['18'],
+                'discount': ['0'],
+            })
+            inv_2 = Invoice.objects.order_by('-id').first()
+
+            pdf_1 = self.client.get(reverse('download_invoice_pdf', args=[inv_1.id]))
+            pdf_2 = self.client.get(reverse('download_invoice_pdf', args=[inv_2.id]))
+
+            raw_1, _ = self._scan_qr_from_pdf_bytes(pdf_1.content)
+            raw_2, _ = self._scan_qr_from_pdf_bytes(pdf_2.content)
+            data_1 = json.loads(raw_1)
+            data_2 = json.loads(raw_2)
+
+            self.assertEqual(data_1['invoice_id'], inv_1.id)
+            self.assertEqual(data_1['customer']['name'], "Karan Malhotra")
+            self.assertEqual(data_2['invoice_id'], inv_2.id)
+            self.assertEqual(data_2['customer']['name'], "Sneha Verma")
+            self.assertNotEqual(raw_1, raw_2)
+
+    def test_3_corrupted_stored_qr_file_shows_safe_fallback_without_fake_qr(self):
+        import io
+        from pypdf import PdfReader
+        from django.test import override_settings
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+        from billing.qr_generator import get_invoice_qr_storage_path
+
+        inv = Invoice.objects.create(
+            customer=self.customer_1,
+            invoice_number="INV-CORRUPT-QR",
+            total_amount=Decimal("3540.00"),
+            payment_status="paid",
+        )
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            qr_path = get_invoice_qr_storage_path(inv)
+            default_storage.save(qr_path, ContentFile(b"NOT_A_VALID_PNG_FILE"))
+
+            resp = self.client.get(reverse('download_invoice_pdf', args=[inv.id]))
+            self.assertEqual(resp.status_code, 200)
+            reader = PdfReader(io.BytesIO(resp.content))
+            pdf_text = "\n".join(p.extract_text() or '' for p in reader.pages)
+            self.assertIn("QR Verification Area", pdf_text)
+            self.assertIn("invalid or corrupted", pdf_text)
+            self.assertEqual(len(reader.pages[0].images), 0)
+
+    def test_4_invoice_without_qr_falls_back_gracefully_if_generation_unavailable(self):
+        import io
+        from unittest.mock import patch
+        from pypdf import PdfReader
+        from django.test import override_settings
+
+        inv = Invoice.objects.create(
+            customer=self.customer_2,
+            invoice_number="INV-NOQR-001",
+            total_amount=Decimal("1000.00"),
+            payment_status="pending",
+        )
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            with patch('billing.views.generate_invoice_qr_code', return_value={
+                'is_success': False,
+                'error': 'QR code is not yet available for this invoice.',
+            }):
+                resp = self.client.get(reverse('download_invoice_pdf', args=[inv.id]))
+                self.assertEqual(resp.status_code, 200)
+                reader = PdfReader(io.BytesIO(resp.content))
+                pdf_text = "\n".join(p.extract_text() or '' for p in reader.pages)
+                self.assertIn("QR Verification Area", pdf_text)
+                self.assertEqual(len(reader.pages[0].images), 0)

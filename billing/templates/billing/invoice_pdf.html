@@ -554,7 +554,7 @@
                     {% else %}
                     <div class="qr-placeholder-box">
                         <strong style="color: #351080;">QR Verification Area</strong><br>
-                        QR code is not yet available for this invoice.
+                        {{ qr_error|default:"QR code is not yet available for this invoice." }}
                     </div>
                     {% endif %}
                     <div class="notice-box">

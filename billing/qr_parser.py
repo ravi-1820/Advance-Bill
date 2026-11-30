@@ -435,6 +435,23 @@ def decode_qr_image_content(cv_img):
             except Exception:
                 pass
 
+        # Attempt 4: White quiet-zone padding & nearest-neighbor scale fallback for QR images
+        if not decoded_texts:
+            try:
+                padded = cv2.copyMakeBorder(cv_img, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=[255, 255, 255])
+                val_p, _, _ = detector.detectAndDecode(padded)
+                if val_p and val_p.strip():
+                    decoded_texts = [val_p.strip()]
+                else:
+                    for target_size in (400, 320):
+                        scaled = cv2.resize(padded, (target_size, target_size), interpolation=cv2.INTER_NEAREST)
+                        val_s, _, _ = detector.detectAndDecode(scaled)
+                        if val_s and val_s.strip():
+                            decoded_texts = [val_s.strip()]
+                            break
+            except Exception:
+                pass
+
         if decoded_texts:
             return 'SUCCESS', decoded_texts, None
         elif detected_empty_content:

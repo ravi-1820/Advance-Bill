@@ -193,7 +193,7 @@ def prepare_invoice_qr_payload(invoice_identifier):
     return payload_dict, payload_json
 
 
-def create_qr_png_bytes(payload_text, box_size=8, border=3):
+def create_qr_png_bytes(payload_text, box_size=8, border=4):
     """
     Generate a PNG QR code image in-memory from the given payload string.
     """
@@ -209,7 +209,7 @@ def create_qr_png_bytes(payload_text, box_size=8, border=3):
         )
         qr.add_data(payload_text)
         qr.make(fit=True)
-        img = qr.make_image(fill_color="black", back_color="white")
+        img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
         buffer = io.BytesIO()
         try:
             img.save(buffer, format="PNG")
@@ -224,7 +224,7 @@ def create_qr_png_bytes(payload_text, box_size=8, border=3):
         raise RuntimeError(f"QR code generation failed: {exc}") from exc
 
 
-def generate_invoice_qr_code(invoice_identifier, box_size=8, border=3):
+def generate_invoice_qr_code(invoice_identifier, box_size=8, border=4):
     """
     End-to-end pipeline for Task 1:
     1. Validate invoice identifier & fetch saved invoice from DB.
@@ -315,6 +315,15 @@ def get_stored_invoice_qr(invoice_identifier):
             result['error'] = "Stored QR image file is empty."
             return result
 
+        # Verify stored file is a valid PNG/image before embedding in preview/PDF
+        try:
+            from PIL import Image
+            with Image.open(io.BytesIO(png_bytes)) as img_check:
+                img_check.verify()
+        except Exception:
+            result['error'] = "Stored QR image file is invalid or corrupted."
+            return result
+
         b64_str = base64.b64encode(png_bytes).decode('utf-8')
         try:
             storage_url = default_storage.url(qr_path)
@@ -334,7 +343,7 @@ def get_stored_invoice_qr(invoice_identifier):
     return result
 
 
-def generate_and_store_invoice_qr(invoice_identifier, box_size=8, border=3, force=False):
+def generate_and_store_invoice_qr(invoice_identifier, box_size=8, border=4, force=False):
     """
     Task 3: Automatically generate and store a QR code for a saved invoice.
     - Prevents duplicate file creation when a QR image already exists for the invoice.

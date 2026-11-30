@@ -1562,7 +1562,20 @@ def invoice_pdf(request, id):
         raise Http404("Invoice not found.")
 
     stored_qr = get_stored_invoice_qr(invoice)
-    qr_code_uri = stored_qr['qr_base64'] if stored_qr.get('exists') else generate_invoice_qr_base64(invoice)
+    qr_error = None
+    if stored_qr.get('exists'):
+        qr_code_uri = stored_qr['qr_base64']
+    elif stored_qr.get('error'):
+        # Stored QR file exists but is corrupted/invalid; do not silently replace with fake data
+        qr_code_uri = None
+        qr_error = stored_qr['error']
+    else:
+        qr_gen = generate_invoice_qr_code(invoice)
+        if qr_gen.get('is_success'):
+            qr_code_uri = qr_gen['qr_base64']
+        else:
+            qr_code_uri = None
+            qr_error = qr_gen.get('error')
 
     context = {
         'invoice': invoice,
@@ -1571,6 +1584,7 @@ def invoice_pdf(request, id):
         'distributor': user,
         'company_name': user.company_name or 'Advance Billing System',
         'qr_code_uri': qr_code_uri,
+        'qr_error': qr_error,
         'qr_text': generate_invoice_qr_text(invoice),
     }
 
