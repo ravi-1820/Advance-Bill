@@ -5943,3 +5943,148 @@ class StyledInvoiceTemplateTests(TestCase):
         self.assertEqual(pdf_resp['Content-Type'], 'application/pdf')
         self.assertTrue(pdf_resp.content.startswith(b'%PDF-'))
         self.assertGreater(len(pdf_resp.content), 2500)
+
+
+class Xhtml2PdfIntegrationTests(TestCase):
+    """
+    Task 2: Integrate xhtml2pdf to Generate PDFs from Invoice Templates.
+    Verifies end-to-end PDF generation, attachment download, PDF binary/text validation,
+    multi-page rendering, safe static/media link_callback, authorization, and error handling.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.distributor = User.objects.create(
+            name="Ramesh Patel",
+            email="pdfdist@example.com",
+            password="hashedpassword",
+            phone="9876543210",
+            distributor_id="DIST-99001",
+            company_name="Advance Billing POS",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.inactive_user = User.objects.create(
+            name="Inactive User",
+            email="inactive.pdf@example.com",
+            password="hashedpassword",
+            usertype="distributor",
+            is_active=False,
+        )
+        self.customer = Customer.objects.create(
+            name="Neha Gupta",
+            email="neha@example.com",
+            phone="9876501234",
+            address="12 Station Road, Surat",
+        )
+        self.product = Product.objects.create(
+            name="QR Barcode Reader",
+            category="Hardware",
+            price=Decimal("1800.00"),
+            stock=30,
+            gst_rate=Decimal("18.00"),
+        )
+        self.invoice = Invoice.objects.create(
+            customer=self.customer,
+            invoice_number="INV-PDF-2026",
+            total_amount=Decimal("4248.00"),
+            payment_status="paid",
+        )
+        InvoiceItem.objects.create(
+            invoice=self.invoice,
+            product=self.product,
+            quantity=2,
+            unit_price=Decimal("1800.00"),
+            total_price=Decimal("4248.00"),
+        )
+
+    def _login(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['usertype'] = user.usertype
+        session.save()
+
+    def test_1_generate_and_download_pdf_and_verify_pdf_contents(self):
+        import io
+        from pypdf import PdfReader
+
+        self._login(self.distributor)
+        resp = self.client.get(reverse('download_invoice_pdf', args=[self.invoice.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertIn('attachment;', resp['Content-Disposition'])
+        self.assertIn('invoice_INV-PDF-2026.pdf', resp['Content-Disposition'])
+        self.assertTrue(resp.content.startswith(b'%PDF-'))
+
+        reader = PdfReader(io.BytesIO(resp.content))
+        self.assertGreaterEqual(len(reader.pages), 1)
+        extracted_text = "\n".join(page.extract_text() or '' for page in reader.pages)
+        self.assertIn("INV-PDF-2026", extracted_text)
+        self.assertIn("Neha Gupta", extracted_text)
+        self.assertIn("QR Barcode Reader", extracted_text)
+        self.assertIn("4248.00", extracted_text)
+
+    def test_2_multipage_invoice_renders_multiple_pdf_pages(self):
+        import io
+        from pypdf import PdfReader
+
+        for _ in range(32):
+            InvoiceItem.objects.create(
+                invoice=self.invoice,
+                product=self.product,
+                quantity=1,
+                unit_price=Decimal("100.00"),
+                total_price=Decimal("118.00"),
+            )
+
+        self._login(self.distributor)
+        resp = self.client.get(reverse('invoice_pdf', args=[self.invoice.id]))
+        self.assertEqual(resp.status_code, 200)
+        reader = PdfReader(io.BytesIO(resp.content))
+        self.assertGreaterEqual(len(reader.pages), 2)
+
+    def test_3_unauthorized_and_inactive_users_cannot_download_pdf(self):
+        # Unauthenticated
+        resp_anon = self.client.get(reverse('download_invoice_pdf', args=[self.invoice.id]))
+        self.assertEqual(resp_anon.status_code, 302)
+
+        # Inactive user
+        self._login(self.inactive_user)
+        resp_inactive = self.client.get(reverse('download_invoice_pdf', args=[self.invoice.id]))
+        self.assertEqual(resp_inactive.status_code, 302)
+
+    def test_4_invalid_invoice_id_returns_404(self):
+        self._login(self.distributor)
+        resp = self.client.get(reverse('download_invoice_pdf', args=[999999]))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_5_pdf_link_callback_blocks_traversal_and_resolves_static(self):
+        from billing.pdf_utils import pdf_link_callback
+
+        # Data URI allowed
+        self.assertEqual(pdf_link_callback("data:image/png;base64,abc", ""), "data:image/png;base64,abc")
+        # Traversal / arbitrary filesystem path rejected
+        self.assertEqual(pdf_link_callback("/static/../../advance_bill/settings.py", ""), "")
+        self.assertEqual(pdf_link_callback("C:\\Windows\\System32\\drivers\\etc\\hosts", ""), "")
+        # Valid static asset resolved
+        resolved = pdf_link_callback("/static/assets/css/styles.css", "")
+        self.assertTrue(resolved.endswith("styles.css"))
+
+    def test_6_pdf_conversion_failure_returns_friendly_500_without_leaking_trace(self):
+        from unittest.mock import patch
+
+        self._login(self.distributor)
+        with patch('billing.pdf_utils.pisa.CreatePDF', side_effect=RuntimeError("Secret internal DB string")):
+            resp = self.client.get(reverse('download_invoice_pdf', args=[self.invoice.id]))
+            self.assertEqual(resp.status_code, 500)
+            body = resp.content.decode('utf-8')
+            self.assertIn("An error occurred while generating the invoice PDF", body)
+            self.assertNotIn("Secret internal DB string", body)
+
+    def test_7_invoice_preview_contains_download_pdf_link_and_still_works(self):
+        self._login(self.distributor)
+        preview_resp = self.client.get(reverse('invoice_detail', args=[self.invoice.id]))
+        self.assertEqual(preview_resp.status_code, 200)
+        html = preview_resp.content.decode('utf-8')
+        self.assertIn(reverse('download_invoice_pdf', args=[self.invoice.id]), html)
+        self.assertIn("Download PDF", html)

@@ -20,6 +20,7 @@ from xhtml2pdf import pisa
 from billing.models import User, OTP, Customer, Product, Invoice, InvoiceItem
 from billing.forms import InvoiceCreationForm
 from billing.qr_parser import parse_qr_invoice_data, validate_and_process_qr_input
+from billing.pdf_utils import render_invoice_pdf_bytes
 from billing.qr_generator import (
     create_qr_png_bytes,
     generate_invoice_qr_code,
@@ -1542,12 +1543,17 @@ def create_invoice(request):
 def invoice_pdf(request, id):
     """Generate and return a professional PDF export for the selected invoice."""
     user_id = request.session.get('user_id')
-    if not user_id:
-        return redirect('distributor_login')
+    user = None
+    if user_id:
+        try:
+            user = User.objects.get(id=user_id, is_active=True)
+        except User.DoesNotExist:
+            user = None
+    elif getattr(request, 'user', None) and request.user.is_authenticated and getattr(request.user, 'is_active', True):
+        user = request.user
 
-    try:
-        user = User.objects.get(id=user_id)
-    except User.DoesNotExist:
+    if not user or getattr(user, 'usertype', '') not in ('distributor', 'admin'):
+        messages.error(request, "Please log in as an authorized Distributor or Admin to download invoices.")
         return redirect('distributor_login')
 
     try:
@@ -1568,29 +1574,23 @@ def invoice_pdf(request, id):
         'qr_text': generate_invoice_qr_text(invoice),
     }
 
-    try:
-        html_content = render_to_string('billing/invoice_pdf.html', context)
-        buffer = io.BytesIO()
-        pdf_status = pisa.CreatePDF(html_content, dest=buffer, encoding='utf-8')
+    is_success, pdf_data, err_msg = render_invoice_pdf_bytes(context, template_name='billing/invoice_pdf.html')
+    if not is_success or not pdf_data:
+        return HttpResponse(err_msg or 'Unable to generate invoice PDF.', status=500, content_type='text/plain')
 
-        if pdf_status.err:
-            return HttpResponse('Error generating PDF', status=500)
+    import re as _re
+    raw_num = str(invoice.invoice_number or invoice.id)
+    clean_inv_num = _re.sub(r'[^A-Za-z0-9_-]+', '_', raw_num).strip('_') or str(invoice.id)
+    filename = f"invoice_{clean_inv_num}.pdf"
+    is_download = (
+        request.GET.get('download') in ('1', 'true', 'yes') or
+        (request.resolver_match and request.resolver_match.url_name == 'download_invoice_pdf')
+    )
+    disposition = 'attachment' if is_download else 'inline'
 
-        pdf_data = buffer.getvalue()
-        buffer.close()
-
-        response = HttpResponse(pdf_data, content_type='application/pdf')
-        clean_inv_num = (invoice.invoice_number or str(invoice.id)).replace(' ', '_').replace('/', '_')
-        filename = f"invoice_{clean_inv_num}.pdf"
-        is_download = (
-            request.GET.get('download') in ('1', 'true', 'yes') or
-            (request.resolver_match and request.resolver_match.url_name == 'download_invoice_pdf')
-        )
-        disposition = 'attachment' if is_download else 'inline'
-        response['Content-Disposition'] = f'{disposition}; filename="{filename}"'
-        return response
-    except Exception:
-        return HttpResponse('Error generating PDF', status=500)
+    response = HttpResponse(pdf_data, content_type='application/pdf')
+    response['Content-Disposition'] = f'{disposition}; filename="{filename}"'
+    return response
 
 
 def generate_invoice_qr_text(invoice):
