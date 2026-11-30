@@ -5819,3 +5819,127 @@ class AutomaticInvoiceQRGenerationTests(TestCase):
             pdf_resp = self.client.get(reverse('invoice_pdf', args=[invoice.id]))
             self.assertEqual(pdf_resp.status_code, 200)
             self.assertTrue(pdf_resp.content.startswith(b'%PDF-'))
+
+
+class StyledInvoiceTemplateTests(TestCase):
+    """
+    Task 1 (PDF-Ready HTML/CSS Template):
+    Verifies purple branding design system, A4 print CSS, responsive mobile rules,
+    dynamic Django data binding, edge cases (long names, missing fields, multi-item),
+    QR placeholder fallback, and xhtml2pdf compatibility.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.distributor = User.objects.create(
+            name="Ramesh Patel",
+            email="ramesh.dist@example.com",
+            password="hashedpassword",
+            phone="9876543210",
+            distributor_id="DIST-64014",
+            company_name="Advance Billing POS",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.customer = Customer.objects.create(
+            name="Aarav Enterprise & Logistics Pvt Ltd - Long Branch Name",
+            email="aarav@example.com",
+            phone="9123456789",
+            address="Plot 42, Industrial Estate Phase II, Ahmedabad, Gujarat 380015",
+        )
+        self.product = Product.objects.create(
+            name="Thermal Receipt Printer Pro X100",
+            category="Hardware",
+            price=Decimal("3500.00"),
+            stock=50,
+            gst_rate=Decimal("18.00"),
+        )
+        self.invoice = Invoice.objects.create(
+            customer=self.customer,
+            invoice_number="INV-STYLE-001",
+            total_amount=Decimal("8260.00"),
+            payment_status="paid",
+        )
+        InvoiceItem.objects.create(
+            invoice=self.invoice,
+            product=self.product,
+            quantity=2,
+            unit_price=Decimal("3500.00"),
+            total_price=Decimal("8260.00"),
+        )
+
+    def test_1_template_contains_purple_branding_a4_print_and_responsive_css(self):
+        from django.template.loader import render_to_string
+        from billing.qr_generator import generate_invoice_qr_code
+
+        qr_res = generate_invoice_qr_code(self.invoice)
+        html = render_to_string('billing/invoice_pdf.html', {
+            'invoice': self.invoice,
+            'customer': self.customer,
+            'items': self.invoice.items.all(),
+            'distributor': self.distributor,
+            'company_name': self.distributor.company_name,
+            'qr_code_uri': qr_res['qr_base64'],
+        })
+
+        for token in ['#6425E8', '#351080', '#F3EEFF', '#171044', '#16A34A', 'size: A4 portrait', '@media print', '@media screen and (max-width: 640px)']:
+            self.assertIn(token, html)
+
+        self.assertIn("INV-STYLE-001", html)
+        self.assertIn("DIST-64014", html)
+        self.assertIn("Aarav Enterprise &amp; Logistics Pvt Ltd - Long Branch Name", html)
+        self.assertIn("Thermal Receipt Printer Pro X100", html)
+        self.assertIn("8260.00", html)
+        self.assertIn("Scan QR Code", html)
+        self.assertIn("data:image/png;base64,", html)
+
+    def test_2_missing_optional_customer_fields_and_missing_qr_handled_gracefully(self):
+        from django.template.loader import render_to_string
+
+        minimal_customer = Customer.objects.create(
+            name="Walk-in Buyer",
+            email=None,
+            phone="9000000000",
+            address=None,
+        )
+        minimal_invoice = Invoice.objects.create(
+            customer=minimal_customer,
+            invoice_number="INV-MIN-002",
+            total_amount=Decimal("500.00"),
+            payment_status="pending",
+        )
+        html = render_to_string('billing/invoice_pdf.html', {
+            'invoice': minimal_invoice,
+            'customer': minimal_customer,
+            'items': minimal_invoice.items.all(),
+            'distributor': self.distributor,
+            'company_name': self.distributor.company_name,
+            'qr_code_uri': None,
+        })
+
+        self.assertIn("Walk-in Buyer", html)
+        self.assertIn("Pending", html)
+        self.assertIn("QR Verification Area", html)
+        self.assertNotIn("data:image/png;base64,", html)
+        self.assertNotIn(">None<", html)
+
+    def test_3_multi_item_invoice_renders_cleanly_and_exports_valid_pdf(self):
+        for idx in range(12):
+            InvoiceItem.objects.create(
+                invoice=self.invoice,
+                product=self.product,
+                quantity=1,
+                unit_price=Decimal("100.00"),
+                total_price=Decimal("118.00"),
+            )
+
+        session = self.client.session
+        session['user_id'] = self.distributor.id
+        session['usertype'] = 'distributor'
+        session.save()
+
+        pdf_resp = self.client.get(reverse('invoice_pdf', args=[self.invoice.id]))
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp['Content-Type'], 'application/pdf')
+        self.assertTrue(pdf_resp.content.startswith(b'%PDF-'))
+        self.assertGreater(len(pdf_resp.content), 2500)
