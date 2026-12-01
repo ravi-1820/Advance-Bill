@@ -6599,3 +6599,202 @@ class BillingModelsAndRelationshipsTests(TestCase):
         session_adm.save()
         resp_admin = self.client.get(reverse('download_invoice_pdf', args=[created_inv.id]))
         self.assertEqual(resp_admin.status_code, 200)
+
+
+class DjangoAdminManualEntryTests(TestCase):
+    """
+    Task 3 (Django Admin Manual Entries):
+    Verifies Django Admin login, Customer CRUD/search, Invoice + multiple InvoiceItems
+    inline creation, validation rules (duplicate ID, missing customer, invalid qty,
+    empty items, negative price), permissions, and QR/PDF compatibility.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser(
+            email="superadmin@example.com",
+            password="AdminPassword123!",
+            name="Super Admin",
+            phone="9999900000",
+        )
+        self.distributor = User.objects.create_user(
+            email="dist_admin_test@example.com",
+            password="DistPassword123!",
+            name="Regular Distributor",
+            phone="8888800000",
+            usertype="distributor",
+        )
+        self.product_1 = Product.objects.create(
+            name="Thermal Printer A1",
+            category="Hardware",
+            price=Decimal("2000.00"),
+            stock=25,
+            gst_rate=Decimal("18.00"),
+        )
+        self.product_2 = Product.objects.create(
+            name="Paper Roll Pack",
+            category="Supplies",
+            price=Decimal("500.00"),
+            stock=100,
+            gst_rate=Decimal("12.00"),
+        )
+
+    def _admin_login(self):
+        resp = self.client.post('/admin/login/', {
+            'username': 'superadmin@example.com',
+            'password': 'AdminPassword123!',
+            'next': '/admin/',
+        })
+        self.assertEqual(resp.status_code, 302)
+
+    def test_1_admin_login_and_unauthorized_access_blocked(self):
+        # Anonymous blocked
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertEqual(self.client.get('/admin/billing/invoice/add/').status_code, 302)
+
+        # Distributor blocked from Django Admin
+        self.client.post('/admin/login/', {
+            'username': 'dist_admin_test@example.com',
+            'password': 'DistPassword123!',
+            'next': '/admin/',
+        })
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+
+        # Admin succeeds
+        self._admin_login()
+        resp = self.client.get('/admin/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('Advance Billing', resp.content.decode('utf-8'))
+
+    def test_2_customer_create_edit_and_search_in_admin(self):
+        self._admin_login()
+
+        # Create customer
+        add_resp = self.client.post('/admin/billing/customer/add/', {
+            'name': 'Rohan Kulkarni',
+            'phone': '9822001122',
+            'email': 'rohan@example.com',
+            'address': 'FC Road, Pune',
+        })
+        self.assertEqual(add_resp.status_code, 302)
+        cust = Customer.objects.get(phone='9822001122')
+        self.assertEqual(cust.name, 'Rohan Kulkarni')
+
+        # Edit customer
+        edit_resp = self.client.post(f'/admin/billing/customer/{cust.id}/change/', {
+            'name': 'Rohan S. Kulkarni',
+            'phone': '9822001122',
+            'email': 'rohan.updated@example.com',
+            'address': 'JM Road, Pune',
+        })
+        self.assertEqual(edit_resp.status_code, 302)
+        cust.refresh_from_db()
+        self.assertEqual(cust.name, 'Rohan S. Kulkarni')
+
+        # Search customer
+        search_resp = self.client.get('/admin/billing/customer/?q=Kulkarni')
+        self.assertEqual(search_resp.status_code, 200)
+        self.assertIn('Rohan S. Kulkarni', search_resp.content.decode('utf-8'))
+
+    def test_3_create_invoice_with_multiple_items_in_admin_and_qr_pdf_compat(self):
+        from billing.qr_generator import generate_invoice_qr_code
+
+        self._admin_login()
+        customer = Customer.objects.create(name='Kavita Rao', phone='9765432100')
+
+        post_data = {
+            'invoice_number': 'INV-ADM-2026-01',
+            'customer': str(customer.id),
+            'distributor': str(self.distributor.id),
+            'payment_status': 'paid',
+            'items-TOTAL_FORMS': '2',
+            'items-INITIAL_FORMS': '0',
+            'items-MIN_NUM_FORMS': '1',
+            'items-MAX_NUM_FORMS': '1000',
+            'items-0-id': '',
+            'items-0-invoice': '',
+            'items-0-product': str(self.product_1.id),
+            'items-0-quantity': '2',
+            'items-0-unit_price': '2000.00',
+            'items-1-id': '',
+            'items-1-invoice': '',
+            'items-1-product': str(self.product_2.id),
+            'items-1-quantity': '1',
+            'items-1-unit_price': '500.00',
+        }
+        resp = self.client.post('/admin/billing/invoice/add/', post_data)
+        self.assertEqual(resp.status_code, 302)
+
+        inv = Invoice.objects.get(invoice_number='INV-ADM-2026-01')
+        self.assertEqual(inv.customer_id, customer.id)
+        self.assertEqual(inv.distributor_id, self.distributor.id)
+        self.assertEqual(inv.items.count(), 2)
+        # Item 1: 2*2000 + 18% GST = 4720.00; Item 2: 1*500 + 12% GST = 560.00 -> Total = 5280.00
+        self.assertEqual(inv.total_amount, Decimal('5280.00'))
+
+        # Search and filter in Admin changelist
+        list_resp = self.client.get('/admin/billing/invoice/?q=INV-ADM-2026-01&payment_status=paid')
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertIn('INV-ADM-2026-01', list_resp.content.decode('utf-8'))
+
+        # QR and PDF compatibility on admin-created invoice
+        qr_res = generate_invoice_qr_code(inv)
+        self.assertTrue(qr_res['is_success'])
+        self.assertEqual(qr_res['payload']['total_amount'], 5280.00)
+
+        pdf_resp = self.client.get(reverse('download_invoice_pdf', args=[inv.id]))
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertTrue(pdf_resp.content.startswith(b'%PDF-'))
+
+    def test_4_admin_invoice_validation_rules(self):
+        self._admin_login()
+        customer = Customer.objects.create(name='Validation Buyer', phone='9000011111')
+        Invoice.objects.create(
+            customer=customer,
+            invoice_number='INV-ADM-DUP',
+            total_amount=Decimal('100.00'),
+        )
+
+        # Duplicate invoice number, missing customer, invalid quantity (0), and negative unit_price
+        bad_post = {
+            'invoice_number': 'INV-ADM-DUP',
+            'customer': '',
+            'distributor': '',
+            'payment_status': 'paid',
+            'items-TOTAL_FORMS': '1',
+            'items-INITIAL_FORMS': '0',
+            'items-MIN_NUM_FORMS': '1',
+            'items-MAX_NUM_FORMS': '1000',
+            'items-0-id': '',
+            'items-0-invoice': '',
+            'items-0-product': str(self.product_1.id),
+            'items-0-quantity': '0',
+            'items-0-unit_price': '-50.00',
+        }
+        resp = self.client.post('/admin/billing/invoice/add/', bad_post)
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('already exists', html)
+        self.assertIn('Please select a valid customer', html)
+        self.assertIn('Quantity must be at least 1', html)
+        self.assertIn('Unit price cannot be negative', html)
+
+        # Empty invoice items rejected
+        empty_items_post = {
+            'invoice_number': 'INV-ADM-EMPTY',
+            'customer': str(customer.id),
+            'distributor': '',
+            'payment_status': 'paid',
+            'items-TOTAL_FORMS': '1',
+            'items-INITIAL_FORMS': '0',
+            'items-MIN_NUM_FORMS': '1',
+            'items-MAX_NUM_FORMS': '1000',
+            'items-0-id': '',
+            'items-0-invoice': '',
+            'items-0-product': '',
+            'items-0-quantity': '1',
+            'items-0-unit_price': '0.00',
+        }
+        resp_empty = self.client.post('/admin/billing/invoice/add/', empty_items_post)
+        self.assertEqual(resp_empty.status_code, 200)
+        self.assertFalse(Invoice.objects.filter(invoice_number='INV-ADM-EMPTY').exists())
