@@ -173,9 +173,8 @@
     <!-- TOP BRAND HEADER -->
     <header class="top-header">
         <div class="brand-title" onclick="window.location.href='{% url 'index' %}'" role="button" tabindex="0">
-            <div class="brand-logo"
-                style="background: linear-gradient(135deg, var(--admin-primary), var(--admin-hover)); box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <div class="brand-logo">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
                         d="M3 7V5C3 3.89543 3.89543 3 5 3H7M17 3H19C20.1046 3 21 3.89543 21 5V7M21 17V19C21 20.1046 20.1046 21 19 21H17M7 21H5C3.89543 21 3 20.1046 3 19V17"
                         stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
@@ -187,7 +186,7 @@
             </div>
             <div class="brand-text">
                 <h1>Advance Billing System</h1>
-                <span style="color: #34d399;">ADMIN CONTROL CENTER</span>
+                <span>ADMIN CONTROL CENTER</span>
             </div>
         </div>
 
@@ -195,15 +194,18 @@
             <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" onclick="App.toggleTheme()">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                     stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
                 </svg>
-                <span>Dark Mode</span>
+                <span>Light</span>
             </button>
-            <div class="status-badge"
-                style="background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.25); color: #34d399;">
-                <span class="dot" style="background: #34d399; box-shadow: 0 0 8px #34d399;"></span>
-                <span>ADMIN SECURITY MODE</span>
-            </div>
         </div>
     </header>
 
@@ -215,12 +217,8 @@
                 <!-- LEFT HERO BRANDING SECTION -->
                 <section class="hero-section">
                     <div>
-                        <span class="hero-tag"
-                            style="background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.3); color: #34d399;">
-                            MASTER CONTROL CENTER
-                        </span>
+                        <span class="hero-tag">MASTER CONTROL CENTER</span>
                         <h2>Admin Security &<br>System Management.</h2>
-                        <p>Monitor real-time revenue analytics, distributor credit limits, system audit logs, and security keys.</p>
 
                         <div class="hero-features">
                             <div class="feature-box">
@@ -294,9 +292,8 @@
 
                     <!-- Mobile Brand Banner (visible on screens where hero collapses) -->
                     <div class="mobile-brand-banner">
-                        <div class="brand-logo"
-                            style="background: linear-gradient(135deg, var(--admin-primary), var(--admin-hover)); box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <div class="brand-logo">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path
                                     d="M3 7V5C3 3.89543 3.89543 3 5 3H7M17 3H19C20.1046 3 21 3.89543 21 5V7M21 17V19C21 20.1046 20.1046 21 19 21H17M7 21H5C3.89543 21 3 20.1046 3 19V17"
                                     stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
@@ -307,17 +304,12 @@
                             </svg>
                         </div>
                         <h5 class="fw-bold mb-1" style="color: var(--text-primary); font-family: var(--font-head);">Advance Billing System</h5>
-                        <span class="small fw-semibold" style="color: #34d399; letter-spacing: 0.05em;">ADMIN CONTROL CENTER</span>
+                        <span class="small fw-semibold" style="color: var(--primary); letter-spacing: 0.05em;">ADMIN CONTROL CENTER</span>
                     </div>
 
                     <!-- Form Header -->
-                    <div class="form-header">
-                        <div class="admin-badge-pill">
-                            <span class="dot" style="background: #34d399; width: 6px; height: 6px;"></span>
-                            MASTER AUTHENTICATION
-                        </div>
+                    <div class="form-header mb-3">
                         <h2 class="auth-heading">Admin Login</h2>
-                        <p class="auth-subheading">Enter your master credentials to authenticate</p>
                     </div>
 
                     <!-- Django Feedback Messages -->

@@ -188,37 +188,48 @@ body {
 }
 
 .brand-logo {
-    width: 42px;
-    height: 42px;
-    background: linear-gradient(135deg, var(--dist-primary), var(--dist-accent));
-    border-radius: var(--radius-md);
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(135deg, #075e54 0%, #128c7e 65%, #25d366 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+    box-shadow: 0 6px 16px rgba(7, 94, 84, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.2);
     transition: var(--transition);
+    flex-shrink: 0;
+}
+
+.brand-title:hover .brand-logo {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(37, 211, 102, 0.28);
 }
 
 .brand-logo svg {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     stroke: #ffffff;
 }
 
 .brand-text h1 {
     font-family: var(--font-head);
-    font-size: 1.15rem;
-    font-weight: 700;
-    line-height: 1.1;
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--foreground);
 }
 
 .brand-text span {
-    font-size: 0.7rem;
-    letter-spacing: 0.1em;
-    color: var(--accent);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    color: var(--primary);
     text-transform: uppercase;
     font-weight: 700;
+    display: block;
+    margin-top: 2px;
 }
 
 .header-actions {
