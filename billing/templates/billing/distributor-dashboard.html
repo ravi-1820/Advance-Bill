@@ -622,36 +622,23 @@
                         </div>
                     </div>
 
-                    <div style="display: flex; flex-direction: column; gap: 8px;">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                            <a href="{% url 'create_invoice' %}" class="btn-shadcn btn-primary" style="width: 100%; padding: 0.65rem 0.75rem; font-size: 0.82rem;" title="Create New Invoice">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                                <span>+ Invoice</span>
-                            </a>
-                            <a href="{% url 'invoice_list' %}" class="btn-shadcn btn-secondary" style="width: 100%; padding: 0.65rem 0.75rem; font-size: 0.82rem;" title="View Invoices Directory">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                                <span>Invoices</span>
-                            </a>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                            <a href="{% url 'customer_list' %}" class="btn-shadcn btn-secondary" style="width: 100%; padding: 0.5rem 0.65rem; font-size: 0.8rem;" title="View Customer Directory">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                                <span>Customers</span>
-                            </a>
-                            <a href="{% url 'add_customer' %}" class="btn-shadcn btn-outline" style="width: 100%; padding: 0.5rem 0.65rem; font-size: 0.8rem;" title="Add New Customer">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                <span>+ Customer</span>
-                            </a>
-                            <a href="{% url 'product_list' %}" class="btn-shadcn btn-secondary" style="width: 100%; padding: 0.5rem 0.65rem; font-size: 0.8rem;" title="View Product Catalog">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-                                <span>Products</span>
-                            </a>
-                            <a href="{% url 'add_product' %}" class="btn-shadcn btn-outline" style="width: 100%; padding: 0.5rem 0.65rem; font-size: 0.8rem;" title="Add New Product">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                <span>+ Product</span>
-                            </a>
-                        </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <a href="{% url 'create_invoice' %}" class="btn-shadcn btn-primary" style="width: 100%; padding: 0.6rem 0.75rem; font-size: 0.82rem;" title="Create New Invoice">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span>New Invoice</span>
+                        </a>
+                        <a href="{% url 'scan_qr_invoice' %}" class="btn-shadcn btn-secondary" style="width: 100%; padding: 0.6rem 0.75rem; font-size: 0.82rem;" title="Scan / Decode QR">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h4v4h-4z"/></svg>
+                            <span>Scan QR</span>
+                        </a>
+                        <a href="{% url 'add_customer' %}" class="btn-shadcn btn-outline" style="width: 100%; padding: 0.55rem 0.65rem; font-size: 0.8rem;" title="Add New Customer">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span>+ Customer</span>
+                        </a>
+                        <a href="{% url 'add_product' %}" class="btn-shadcn btn-outline" style="width: 100%; padding: 0.55rem 0.65rem; font-size: 0.8rem;" title="Add New Product">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span>+ Product</span>
+                        </a>
                     </div>
                 </div>
 
