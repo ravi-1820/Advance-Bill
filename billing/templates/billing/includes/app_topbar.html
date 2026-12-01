@@ -1,0 +1,37 @@
+<header class="app-topbar no-print">
+    <div class="app-topbar-left">
+        <button type="button" id="sidebar-toggle-btn" class="topbar-icon-btn" aria-label="Toggle Sidebar" title="Toggle Sidebar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+        </button>
+
+        {% if portal_role == 'admin' %}
+        <form action="{% url 'admin_products' %}" method="GET" class="topbar-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" name="search" value="{{ search|default:'' }}" placeholder="Search products, categories..." aria-label="Search">
+        </form>
+        {% else %}
+        <form action="{% url 'invoice_list' %}" method="GET" class="topbar-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" name="search" value="{{ search|default:'' }}" placeholder="Search invoices, customers..." aria-label="Search">
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="app-topbar-right">
+        <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" onclick="App.toggleTheme()" title="Toggle Light / Dark Theme">
+            <span>Light</span>
+        </button>
+
+        <a href="{% if portal_role == 'admin' %}{% url 'admin_dashboard' %}{% else %}{% url 'distributor_profile' %}{% endif %}" class="topbar-user-pill">
+            <span class="topbar-user-avatar">
+                {% if user %}{{ user.company_name|default:user.name|default:user.email|default:"U"|slice:":1"|upper }}{% else %}G{% endif %}
+            </span>
+            <span class="topbar-user-meta">
+                <strong>{% if user %}{{ user.company_name|default:user.name|default:user.email|default:"User" }}{% else %}Guest{% endif %}</strong>
+                <small>{% if portal_role == 'admin' %}Admin{% elif user %}Distributor{% else %}Public{% endif %}</small>
+            </span>
+        </a>
+    </div>
+</header>

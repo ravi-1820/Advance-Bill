@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'assets/css/styles.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'assets/css/styles.css' %}?v=4">
     <style>
 * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
         
@@ -299,49 +299,10 @@
 <body class="theme-distributor">
 
     <!-- Top Navigation Header -->
-    <header class="top-navbar">
-        <div class="nav-inner">
-            <a href="{% url 'distributor_dashboard' %}" class="brand-container">
-                <div class="brand-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="4" />
-                        <path d="M7 8h10" />
-                        <path d="M7 12h10" />
-                        <path d="M7 16h6" />
-                    </svg>
-                </div>
-                <div class="brand-titles">
-                    <h1>Advance Billing</h1>
-                    <span>Customer Directory</span>
-                </div>
-            </a>
-
-            <div class="nav-actions">
-                <button type="button" id="theme-toggle-btn" class="btn-shadcn btn-outline" onclick="App.toggleTheme()">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="5"/>
-                        <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-                    </svg>
-                    <span>Theme</span>
-                </button>
-                <a href="{% url 'distributor_profile' %}" class="btn-shadcn btn-outline">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-                        <circle cx="12" cy="7" r="4"/>
-                    </svg>
-                    <span>Profile</span>
-                </a>
-                <a href="{% url 'logout' %}" class="btn-shadcn btn-destructive">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                        <polyline points="16 17 21 12 16 7"/>
-                        <line x1="21" y1="12" x2="9" y2="12"/>
-                    </svg>
-                    <span>Logout</span>
-                </a>
-            </div>
-        </div>
-    </header>
+    <div class="app-shell">
+        {% include 'billing/includes/app_sidebar.html' with portal_role='distributor' %}
+        <div class="app-main-wrap">
+            {% include 'billing/includes/app_topbar.html' with portal_role='distributor' %}
 
     <!-- Main Container -->
     <main class="main-container">
@@ -443,8 +404,10 @@
 
         </div>
     </main>
+        </div>
+    </div>
 
-    <script src="{% static 'assets/js/app.js' %}"></script>
+    <script src="{% static 'assets/js/app.js' %}?v=4"></script>
 </body>
 
 </html>

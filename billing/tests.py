@@ -6798,3 +6798,118 @@ class DjangoAdminManualEntryTests(TestCase):
         resp_empty = self.client.post('/admin/billing/invoice/add/', empty_items_post)
         self.assertEqual(resp_empty.status_code, 200)
         self.assertFalse(Invoice.objects.filter(invoice_number='INV-ADM-EMPTY').exists())
+
+
+class SidebarNavigationAndDashboardUITests(TestCase):
+    """
+    Task: Premium Sidebar Navigation and Dashboard UI.
+    Verifies Distributor & Admin sidebar separation, active route highlighting,
+    Smart Billing promo panel, topbar controls, CSS/JS responsive rules, and permissions.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser(
+            email="sidebar_admin@example.com",
+            password="AdminPassword123!",
+            name="Sidebar Admin",
+            phone="9999911111",
+        )
+        self.distributor = User.objects.create_user(
+            email="sidebar_dist@example.com",
+            password="DistPassword123!",
+            name="Sidebar Distributor",
+            company_name="Sahjanand Infotech",
+            phone="9013659562",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.customer = Customer.objects.create(name="Sidebar Customer", phone="9876543211")
+        self.product = Product.objects.create(
+            name="Sidebar Product",
+            category="Hardware",
+            price=Decimal("1000.00"),
+            stock=10,
+            gst_rate=Decimal("18.00"),
+        )
+        self.invoice = Invoice.objects.create(
+            customer=self.customer,
+            distributor=self.distributor,
+            invoice_number="INV-SB-001",
+            total_amount=Decimal("1180.00"),
+            payment_status="paid",
+        )
+
+    def _login_user(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['usertype'] = user.usertype
+        session.save()
+
+    def test_1_distributor_sidebar_rendered_across_all_distributor_pages(self):
+        self._login_user(self.distributor)
+        routes = [
+            reverse('distributor_dashboard'),
+            reverse('create_invoice'),
+            reverse('invoice_list'),
+            reverse('scan_qr_invoice'),
+            reverse('customer_list'),
+            reverse('add_customer'),
+            reverse('edit_customer', args=[self.customer.id]),
+            reverse('product_list'),
+            reverse('add_product'),
+            reverse('edit_product', args=[self.product.id]),
+            reverse('distributor_profile'),
+        ]
+        for url in routes:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, f"Expected 200 for {url}")
+            html = resp.content.decode('utf-8')
+            self.assertIn('id="app-sidebar"', html)
+            self.assertIn('id="sidebar-toggle-btn"', html)
+            self.assertIn('id="theme-toggle-btn"', html)
+            self.assertIn('Smart Billing,', html)
+            self.assertIn('Distributor POS Workspace', html)
+            self.assertIn('sidebar-nav-link active', html)
+            # Admin-only links must never appear in Distributor sidebar
+            self.assertNotIn('Admin Control Center', html)
+            self.assertNotIn(reverse('admin_reports'), html)
+
+    def test_2_admin_sidebar_rendered_across_all_admin_pages(self):
+        self._login_user(self.admin)
+        for url in [reverse('admin_dashboard'), reverse('admin_products'), reverse('admin_reports')]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, f"Expected 200 for {url}")
+            html = resp.content.decode('utf-8')
+            self.assertIn('id="app-sidebar"', html)
+            self.assertIn('Admin Control Center', html)
+            self.assertIn(reverse('admin_dashboard'), html)
+            self.assertIn(reverse('admin_products'), html)
+            self.assertIn(reverse('admin_reports'), html)
+            self.assertIn('sidebar-nav-link active', html)
+            # Distributor-only links must not appear in Admin sidebar
+            self.assertNotIn(reverse('create_invoice'), html)
+            self.assertNotIn(reverse('distributor_profile'), html)
+
+    def test_3_distributor_cannot_access_admin_pages(self):
+        self._login_user(self.distributor)
+        for url in [reverse('admin_dashboard'), reverse('admin_products'), reverse('admin_reports')]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 302)
+
+    def test_4_static_css_and_js_contain_sidebar_theme_and_responsive_rules(self):
+        import os
+        from django.conf import settings
+
+        css_path = os.path.join(settings.BASE_DIR, 'billing', 'static', 'assets', 'css', 'styles.css')
+        js_path = os.path.join(settings.BASE_DIR, 'billing', 'static', 'assets', 'js', 'app.js')
+
+        with open(css_path, 'r', encoding='utf-8') as f:
+            css = f.read()
+        with open(js_path, 'r', encoding='utf-8') as f:
+            js = f.read()
+
+        for token in ['.app-sidebar', '#075e54', '#00a884', 'body.sidebar-collapsed', 'body.sidebar-mobile-open', '@media (max-width: 1023px)']:
+            self.assertIn(token, css)
+        for token in ['initSidebar', 'sidebar-toggle-btn', 'sidebar-mobile-open', 'sidebar_collapsed']:
+            self.assertIn(token, js)

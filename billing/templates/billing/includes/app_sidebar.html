@@ -1,0 +1,128 @@
+{% with current_url=request.resolver_match.url_name|default:'' %}
+<div id="app-sidebar-backdrop" class="app-sidebar-backdrop" aria-hidden="true"></div>
+<aside id="app-sidebar" class="app-sidebar" aria-label="Sidebar Navigation">
+    <!-- Sidebar Brand Header -->
+    <div class="sidebar-header">
+        <a href="{% if portal_role == 'admin' %}{% url 'admin_dashboard' %}{% else %}{% url 'distributor_dashboard' %}{% endif %}" class="sidebar-brand">
+            <div class="sidebar-brand-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 7V5C3 3.89543 3.89543 3 5 3H7M17 3H19C20.1046 3 21 3.89543 21 5V7M21 17V19C21 20.1046 20.1046 21 19 21H17M7 21H5C3.89543 21 3 20.1046 3 19V17"/>
+                    <rect x="7" y="7" width="4" height="4" rx="1" fill="currentColor"/>
+                    <rect x="13" y="7" width="4" height="4" rx="1" fill="currentColor"/>
+                    <rect x="7" y="13" width="4" height="4" rx="1" fill="currentColor"/>
+                    <path d="M13 13H17V17H15V15H13V13Z" fill="currentColor"/>
+                </svg>
+            </div>
+            <div class="sidebar-brand-text">
+                <strong>Advance Billing</strong>
+                <span>{% if portal_role == 'admin' %}Admin Control Center{% else %}Distributor POS Workspace{% endif %}</span>
+            </div>
+        </a>
+        <button type="button" id="sidebar-close-btn" class="sidebar-mobile-close" aria-label="Close navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation Links -->
+    <nav class="sidebar-nav" role="navigation">
+        {% if portal_role == 'admin' %}
+            <a href="{% url 'admin_dashboard' %}"
+               class="sidebar-nav-link {% if current_url == 'admin_dashboard' %}active{% endif %}"
+               title="Dashboard">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span class="sidebar-link-label">Dashboard</span>
+            </a>
+
+            <a href="{% url 'admin_products' %}"
+               class="sidebar-nav-link {% if current_url == 'admin_products' or current_url == 'admin_products_alt' %}active{% endif %}"
+               title="Products">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                <span class="sidebar-link-label">Products</span>
+            </a>
+
+            <a href="{% url 'admin_reports' %}"
+               class="sidebar-nav-link {% if current_url == 'admin_reports' or current_url == 'admin_reports_alt' %}active{% endif %}"
+               title="Reports">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span class="sidebar-link-label">Reports</span>
+            </a>
+
+            <a href="/admin/"
+               class="sidebar-nav-link"
+               title="Database Admin">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span class="sidebar-link-label">Database Admin</span>
+            </a>
+        {% else %}
+            <a href="{% url 'distributor_dashboard' %}"
+               class="sidebar-nav-link {% if current_url == 'distributor_dashboard' %}active{% endif %}"
+               title="Dashboard">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span class="sidebar-link-label">Dashboard</span>
+            </a>
+
+            <a href="{% url 'create_invoice' %}"
+               class="sidebar-nav-link {% if current_url == 'create_invoice' %}active{% endif %}"
+               title="Create Invoice">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                <span class="sidebar-link-label">Create Invoice</span>
+            </a>
+
+            <a href="{% url 'invoice_list' %}"
+               class="sidebar-nav-link {% if current_url == 'invoice_list' or current_url == 'invoices' or current_url == 'invoice_detail' %}active{% endif %}"
+               title="Invoices">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span class="sidebar-link-label">Invoices</span>
+            </a>
+
+            <a href="{% url 'scan_qr_invoice' %}"
+               class="sidebar-nav-link {% if current_url == 'scan_qr_invoice' or current_url == 'scan_qr' %}active{% endif %}"
+               title="Scan / Decode QR">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z"/></svg>
+                <span class="sidebar-link-label">Scan / Decode QR</span>
+            </a>
+
+            <a href="{% url 'customer_list' %}"
+               class="sidebar-nav-link {% if current_url == 'customer_list' or current_url == 'add_customer' or current_url == 'edit_customer' %}active{% endif %}"
+               title="Customers">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span class="sidebar-link-label">Customers</span>
+            </a>
+
+            <a href="{% url 'product_list' %}"
+               class="sidebar-nav-link {% if current_url == 'product_list' or current_url == 'add_product' or current_url == 'edit_product' %}active{% endif %}"
+               title="Products">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                <span class="sidebar-link-label">Products</span>
+            </a>
+
+            <a href="{% url 'distributor_profile' %}"
+               class="sidebar-nav-link {% if current_url == 'distributor_profile' %}active{% endif %}"
+               title="Profile">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span class="sidebar-link-label">Profile</span>
+            </a>
+        {% endif %}
+
+        <div class="sidebar-nav-divider"></div>
+
+        <a href="{% url 'logout' %}" class="sidebar-nav-link sidebar-nav-logout" title="Logout">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span class="sidebar-link-label">Logout</span>
+        </a>
+    </nav>
+
+    <!-- Smart Billing Promotional Panel -->
+    <div class="sidebar-promo">
+        <div class="sidebar-promo-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM17 17h4v4h-4z"/>
+            </svg>
+        </div>
+        <div class="sidebar-promo-title">Smart Billing,<br>Smart Business</div>
+        <div class="sidebar-promo-sub">Generate. Share. Grow.</div>
+    </div>
+</aside>
+{% endwith %}

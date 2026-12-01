@@ -321,9 +321,53 @@ const App = (function () {
     // Attach global showToast
     window.showToast = showToast;
 
-    // Run theme & message initialization when DOM is loaded
+    /**
+     * Initialize Responsive Sidebar (Desktop Collapse & Mobile Drawer)
+     */
+    function initSidebar() {
+        const sidebar = document.getElementById('app-sidebar');
+        if (!sidebar) return;
+
+        const savedCollapsed = localStorage.getItem('sidebar_collapsed') === 'true';
+        if (savedCollapsed && window.innerWidth >= 1024) {
+            document.body.classList.add('sidebar-collapsed');
+        }
+
+        const toggleBtn = document.getElementById('sidebar-toggle-btn');
+        const closeBtn = document.getElementById('sidebar-close-btn');
+        const backdrop = document.getElementById('app-sidebar-backdrop');
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+                if (window.innerWidth >= 1024) {
+                    const isCollapsed = document.body.classList.toggle('sidebar-collapsed');
+                    localStorage.setItem('sidebar_collapsed', String(isCollapsed));
+                } else {
+                    document.body.classList.toggle('sidebar-mobile-open');
+                }
+            });
+        }
+
+        function closeMobileDrawer() {
+            document.body.classList.remove('sidebar-mobile-open');
+        }
+
+        if (closeBtn) closeBtn.addEventListener('click', closeMobileDrawer);
+        if (backdrop) backdrop.addEventListener('click', closeMobileDrawer);
+
+        sidebar.querySelectorAll('.sidebar-nav-link').forEach((link) => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth < 1024) {
+                    closeMobileDrawer();
+                }
+            });
+        });
+    }
+
+    // Run theme, sidebar & message initialization when DOM is loaded
     document.addEventListener('DOMContentLoaded', () => {
         initTheme();
+        initSidebar();
         initDjangoMessages();
     });
 
