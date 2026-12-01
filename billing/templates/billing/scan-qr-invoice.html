@@ -327,6 +327,26 @@
             width: 100%;
         }
 
+        .btn-download-pdf {
+            background: linear-gradient(135deg, #6425E8 0%, #351080 100%);
+            border: 1px solid rgba(100, 37, 232, 0.5);
+            color: #ffffff !important;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(100, 37, 232, 0.28);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+        }
+
+        .btn-download-pdf:hover:not(.disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(100, 37, 232, 0.4);
+            color: #ffffff !important;
+        }
+
+        .btn-download-pdf.disabled {
+            opacity: 0.72;
+            cursor: not-allowed;
+        }
+
         @media print {
             .top-navbar, .upload-card-wrapper, .no-print {
                 display: none !important;
@@ -490,7 +510,13 @@
                         <span>Print</span>
                     </button>
                     {% if invoice_data.invoice_id %}
-                    <a href="{% url 'download_invoice_pdf' invoice_data.invoice_id %}" download="invoice_{{ invoice_data.invoice_number }}.pdf" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                    <a href="{% url 'download_invoice_pdf' invoice_data.invoice_id %}"
+                       id="download-pdf-btn"
+                       data-pdf-url="{% url 'download_invoice_pdf' invoice_data.invoice_id %}"
+                       data-filename="invoice_{{ invoice_data.invoice_number }}.pdf"
+                       download="invoice_{{ invoice_data.invoice_number }}.pdf"
+                       onclick="return downloadInvoicePdf(event, this);"
+                       class="btn btn-sm btn-download-pdf d-inline-flex align-items-center gap-2">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         <span>Download PDF</span>
                     </a>
@@ -683,6 +709,114 @@
                 // Auto submit form on file selection for instant response
                 document.getElementById('qr-upload-form').submit();
             }
+        }
+
+        let isDownloadingPdf = false;
+
+        function notifyDownloadOutcome(message, type, title) {
+            if (typeof window.showToast === 'function') {
+                window.showToast(message, type, title);
+            } else if (window.App && typeof window.App.toast === 'function') {
+                window.App.toast(message, type, title);
+            }
+        }
+
+        function extractPdfFilename(contentDisposition, fallbackName) {
+            if (!contentDisposition) return fallbackName;
+            const match = /filename\*?=(?:UTF-8''|")?([^";\r\n]+)"?/i.exec(contentDisposition);
+            return match && match[1] ? match[1].trim() : fallbackName;
+        }
+
+        async function downloadInvoicePdf(event, btnEl) {
+            if (event) event.preventDefault();
+            if (!btnEl || isDownloadingPdf) return false;
+
+            const pdfUrl = btnEl.getAttribute('data-pdf-url') || btnEl.getAttribute('href');
+            const fallbackFilename = btnEl.getAttribute('data-filename') || 'invoice.pdf';
+            if (!pdfUrl) {
+                notifyDownloadOutcome('Unable to download invoice PDF.', 'error', 'Download Failed');
+                return false;
+            }
+
+            isDownloadingPdf = true;
+            const originalHtml = btnEl.innerHTML;
+            btnEl.classList.add('disabled');
+            btnEl.setAttribute('aria-disabled', 'true');
+            btnEl.setAttribute('aria-busy', 'true');
+            btnEl.style.pointerEvents = 'none';
+            btnEl.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Downloading...</span>';
+
+            try {
+                const response = await fetch(pdfUrl, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/pdf, application/json'
+                    }
+                });
+
+                if (!response.ok) {
+                    let errMsg = 'Unable to download invoice PDF.';
+                    try {
+                        const errJson = await response.json();
+                        if (errJson && errJson.error) {
+                            errMsg = errJson.error;
+                        }
+                    } catch (_) {
+                        if (response.status === 401 || response.status === 403) {
+                            errMsg = 'You are not authorized to download this invoice.';
+                        } else if (response.status === 404) {
+                            errMsg = 'Invoice not found.';
+                        } else if (response.status >= 500) {
+                            errMsg = 'PDF generation failed. Please try again.';
+                        }
+                    }
+                    notifyDownloadOutcome(errMsg, 'error', 'Download Failed');
+                    return false;
+                }
+
+                const contentType = (response.headers.get('Content-Type') || '').toLowerCase();
+                if (!contentType.includes('application/pdf')) {
+                    notifyDownloadOutcome('PDF generation failed. Please try again.', 'error', 'Invalid Response');
+                    return false;
+                }
+
+                const blob = await response.blob();
+                if (!blob || blob.size === 0) {
+                    notifyDownloadOutcome('PDF generation failed. Please try again.', 'error', 'Empty PDF');
+                    return false;
+                }
+
+                const headerSignature = await blob.slice(0, 5).text();
+                if (headerSignature !== '%PDF-') {
+                    notifyDownloadOutcome('PDF generation failed. Please try again.', 'error', 'Invalid PDF');
+                    return false;
+                }
+
+                const filename = extractPdfFilename(response.headers.get('Content-Disposition'), fallbackFilename);
+                const blobUrl = URL.createObjectURL(blob);
+                const tempLink = document.createElement('a');
+                tempLink.href = blobUrl;
+                tempLink.download = filename;
+                tempLink.style.display = 'none';
+                document.body.appendChild(tempLink);
+                tempLink.click();
+                document.body.removeChild(tempLink);
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+
+                notifyDownloadOutcome('Invoice PDF downloaded successfully!', 'success', 'PDF Ready');
+            } catch (err) {
+                notifyDownloadOutcome('Unable to download invoice PDF.', 'error', 'Network Error');
+            } finally {
+                isDownloadingPdf = false;
+                btnEl.classList.remove('disabled');
+                btnEl.removeAttribute('aria-disabled');
+                btnEl.removeAttribute('aria-busy');
+                btnEl.style.pointerEvents = '';
+                btnEl.innerHTML = originalHtml;
+            }
+            return false;
         }
     </script>
 </body>

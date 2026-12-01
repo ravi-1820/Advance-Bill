@@ -6273,3 +6273,144 @@ class PDFEmbeddedQRScanningTests(TestCase):
                 pdf_text = "\n".join(p.extract_text() or '' for p in reader.pages)
                 self.assertIn("QR Verification Area", pdf_text)
                 self.assertEqual(len(reader.pages[0].images), 0)
+
+
+class InvoicePDFDownloadButtonAndAlertsTests(TestCase):
+    """
+    Task 1 (Download Button & Alerts):
+    Verifies the Download PDF button UI, fetch-based blob download flow,
+    loading/duplicate-click guards, success/failure toast integration,
+    JSON error responses for fetch requests, and authorization checks.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.distributor = User.objects.create(
+            name="Download Tester",
+            email="dltest@example.com",
+            password="hashedpassword",
+            phone="9876543210",
+            distributor_id="DIST-88001",
+            company_name="Advance Billing POS",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.admin = User.objects.create(
+            name="Admin Tester",
+            email="admintl@example.com",
+            password="hashedpassword",
+            usertype="admin",
+            is_active=True,
+        )
+        self.inactive = User.objects.create(
+            name="Inactive Tester",
+            email="inactivedl@example.com",
+            password="hashedpassword",
+            usertype="distributor",
+            is_active=False,
+        )
+        self.customer = Customer.objects.create(name="Meera Nair", phone="9876540000")
+        self.product = Product.objects.create(
+            name="Handheld Scanner",
+            category="Hardware",
+            price=Decimal("2200.00"),
+            stock=15,
+            gst_rate=Decimal("18.00"),
+        )
+        self.invoice = Invoice.objects.create(
+            customer=self.customer,
+            invoice_number="INV-DL-2026",
+            total_amount=Decimal("2596.00"),
+            payment_status="paid",
+        )
+        InvoiceItem.objects.create(
+            invoice=self.invoice,
+            product=self.product,
+            quantity=1,
+            unit_price=Decimal("2200.00"),
+            total_price=Decimal("2596.00"),
+        )
+
+    def _login(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['usertype'] = user.usertype
+        session.save()
+
+    def test_1_preview_renders_purple_download_button_and_fetch_alert_logic(self):
+        self._login(self.distributor)
+        resp = self.client.get(reverse('invoice_detail', args=[self.invoice.id]))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+
+        self.assertIn('id="download-pdf-btn"', html)
+        self.assertIn('btn-download-pdf', html)
+        self.assertIn('#6425E8', html)
+        self.assertIn('downloadInvoicePdf(event, this)', html)
+        self.assertIn('isDownloadingPdf', html)
+        self.assertIn('Downloading...', html)
+        self.assertIn('Invoice PDF downloaded successfully!', html)
+        self.assertIn("headerSignature !== '%PDF-'", html)
+        self.assertIn('URL.revokeObjectURL(blobUrl)', html)
+
+    def test_2_fetch_download_returns_valid_openable_pdf_for_distributor_and_admin(self):
+        import io
+        from pypdf import PdfReader
+
+        for user in (self.distributor, self.admin):
+            self._login(user)
+            resp = self.client.get(
+                reverse('download_invoice_pdf', args=[self.invoice.id]),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                HTTP_ACCEPT='application/pdf, application/json',
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp['Content-Type'], 'application/pdf')
+            self.assertEqual(resp['X-Content-Type-Options'], 'nosniff')
+            self.assertIn('attachment;', resp['Content-Disposition'])
+            self.assertIn('invoice_INV-DL-2026.pdf', resp['Content-Disposition'])
+            self.assertTrue(resp.content.startswith(b'%PDF-'))
+
+            reader = PdfReader(io.BytesIO(resp.content))
+            text = "\n".join(p.extract_text() or '' for p in reader.pages)
+            self.assertIn("INV-DL-2026", text)
+            self.assertIn("Meera Nair", text)
+            self.assertIn("2596.00", text)
+
+    def test_3_fetch_unauthorized_returns_401_json_error(self):
+        # Unauthenticated
+        resp_anon = self.client.get(
+            reverse('download_invoice_pdf', args=[self.invoice.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_anon.status_code, 401)
+        self.assertEqual(resp_anon.json()['error'], 'You are not authorized to download this invoice.')
+
+        # Inactive user
+        self._login(self.inactive)
+        resp_inact = self.client.get(
+            reverse('download_invoice_pdf', args=[self.invoice.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_inact.status_code, 401)
+
+    def test_4_fetch_missing_invoice_returns_404_json_error(self):
+        self._login(self.distributor)
+        resp = self.client.get(
+            reverse('download_invoice_pdf', args=[999999]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json()['error'], 'Invoice not found.')
+
+    def test_5_fetch_pdf_generation_failure_returns_500_json_error(self):
+        from unittest.mock import patch
+
+        self._login(self.distributor)
+        with patch('billing.views.render_invoice_pdf_bytes', return_value=(False, None, 'Internal error')):
+            resp = self.client.get(
+                reverse('download_invoice_pdf', args=[self.invoice.id]),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+            self.assertEqual(resp.status_code, 500)
+            self.assertEqual(resp.json()['error'], 'PDF generation failed. Please try again.')

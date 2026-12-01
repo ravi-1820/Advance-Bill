@@ -1542,6 +1542,11 @@ def create_invoice(request):
 
 def invoice_pdf(request, id):
     """Generate and return a professional PDF export for the selected invoice."""
+    is_fetch = (
+        request.headers.get('X-Requested-With') == 'XMLHttpRequest' or
+        'application/json' in (request.headers.get('Accept') or '')
+    )
+
     user_id = request.session.get('user_id')
     user = None
     if user_id:
@@ -1553,12 +1558,16 @@ def invoice_pdf(request, id):
         user = request.user
 
     if not user or getattr(user, 'usertype', '') not in ('distributor', 'admin'):
+        if is_fetch:
+            return JsonResponse({'error': 'You are not authorized to download this invoice.'}, status=401)
         messages.error(request, "Please log in as an authorized Distributor or Admin to download invoices.")
         return redirect('distributor_login')
 
     try:
         invoice = Invoice.objects.select_related('customer').prefetch_related('items__product').get(id=id)
     except (Invoice.DoesNotExist, ValueError):
+        if is_fetch:
+            return JsonResponse({'error': 'Invoice not found.'}, status=404)
         raise Http404("Invoice not found.")
 
     stored_qr = get_stored_invoice_qr(invoice)
@@ -1590,6 +1599,8 @@ def invoice_pdf(request, id):
 
     is_success, pdf_data, err_msg = render_invoice_pdf_bytes(context, template_name='billing/invoice_pdf.html')
     if not is_success or not pdf_data:
+        if is_fetch:
+            return JsonResponse({'error': 'PDF generation failed. Please try again.'}, status=500)
         return HttpResponse(err_msg or 'Unable to generate invoice PDF.', status=500, content_type='text/plain')
 
     import re as _re
@@ -1604,6 +1615,7 @@ def invoice_pdf(request, id):
 
     response = HttpResponse(pdf_data, content_type='application/pdf')
     response['Content-Disposition'] = f'{disposition}; filename="{filename}"'
+    response['X-Content-Type-Options'] = 'nosniff'
     return response
 
 
