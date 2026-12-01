@@ -117,7 +117,7 @@ class Customer(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.name} ({self.phone})" if self.phone else self.name
+        return self.name
 
 
 class Product(models.Model):

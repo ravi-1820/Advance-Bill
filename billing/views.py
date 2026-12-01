@@ -1880,13 +1880,12 @@ def invoice_detail_view(request, id):
     if stored_qr.get('exists'):
         qr_data_uri = stored_qr.get('qr_base64')
         qr_error = None
-        qr_text = generate_invoice_qr_text(invoice)
     else:
         qr_result = generate_invoice_qr_code(invoice)
         qr_data_uri = qr_result.get('qr_base64') if qr_result.get('is_success') else None
         qr_error = qr_result.get('error') if not qr_result.get('is_success') else None
-        qr_text = qr_result.get('payload_json') or generate_invoice_qr_text(invoice)
 
+    qr_text = generate_invoice_qr_text(invoice)
     parsed_invoice = parse_qr_invoice_data(qr_text)
 
     context = {

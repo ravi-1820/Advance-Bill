@@ -6345,7 +6345,7 @@ class InvoicePDFDownloadButtonAndAlertsTests(TestCase):
 
         self.assertIn('id="download-pdf-btn"', html)
         self.assertIn('btn-download-pdf', html)
-        self.assertIn('#6425E8', html)
+        self.assertIn('#075e54', html)
         self.assertIn('downloadInvoicePdf(event, this)', html)
         self.assertIn('isDownloadingPdf', html)
         self.assertIn('Downloading...', html)
