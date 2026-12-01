@@ -1,5 +1,7 @@
 from django.db import models
 import random
+from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
 from django.contrib.auth.models import BaseUserManager
 from django.contrib.auth.hashers import make_password, check_password
 
@@ -105,9 +107,17 @@ class Customer(models.Model):
     phone = models.CharField(max_length=20)
     address = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [
+            models.Index(fields=['phone'], name='billing_cust_phone_idx'),
+            models.Index(fields=['name'], name='billing_cust_name_idx'),
+        ]
 
     def __str__(self):
-        return self.name
+        return f"{self.name} ({self.phone})" if self.phone else self.name
 
 
 class Product(models.Model):
@@ -131,24 +141,56 @@ class Invoice(models.Model):
     ]
 
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='invoices')
+    distributor = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='invoices',
+    )
     invoice_number = models.CharField(max_length=50, blank=True, null=True, unique=True)
     total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='paid')
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [
+            models.Index(fields=['payment_status'], name='billing_inv_status_idx'),
+            models.Index(fields=['created_at'], name='billing_inv_created_idx'),
+        ]
 
     def __str__(self):
-        return f"Invoice #{self.invoice_number or self.id} - {self.customer.name}"
+        cust_name = self.customer.name if self.customer_id else 'Unknown'
+        return f"Invoice #{self.invoice_number or self.id} - {cust_name}"
 
 
 class InvoiceItem(models.Model):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='invoice_items')
-    quantity = models.IntegerField(default=1)
+    product_name = models.CharField(max_length=150, blank=True, default='')
+    quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     unit_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     total_price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+
+    class Meta:
+        ordering = ['id']
+
+    def clean(self):
+        super().clean()
+        if self.quantity is None or self.quantity < 1:
+            raise ValidationError({'quantity': 'Quantity must be at least 1.'})
+
+    def save(self, *args, **kwargs):
+        if not self.product_name and self.product_id:
+            self.product_name = self.product.name
+        super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.product.name} ({self.quantity}) - Invoice #{self.invoice.id}"
+        label = self.product_name or (self.product.name if self.product_id else 'Item')
+        return f"{label} ({self.quantity}) - Invoice #{self.invoice_id}"
 
 
 

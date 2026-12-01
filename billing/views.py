@@ -1484,6 +1484,7 @@ def create_invoice(request):
 
                     invoice = Invoice.objects.create(
                         customer=customer,
+                        distributor=user,
                         invoice_number=invoice_num,
                         total_amount=overall_total.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
                     )
@@ -1492,6 +1493,7 @@ def create_invoice(request):
                         InvoiceItem.objects.create(
                             invoice=invoice,
                             product=item['product'],
+                            product_name=item['product'].name,
                             quantity=item['quantity'],
                             unit_price=item['unit_price'],
                             total_price=item['total_price']
@@ -1564,11 +1566,21 @@ def invoice_pdf(request, id):
         return redirect('distributor_login')
 
     try:
-        invoice = Invoice.objects.select_related('customer').prefetch_related('items__product').get(id=id)
+        invoice = Invoice.objects.select_related('customer', 'distributor').prefetch_related('items__product').get(id=id)
     except (Invoice.DoesNotExist, ValueError):
         if is_fetch:
             return JsonResponse({'error': 'Invoice not found.'}, status=404)
         raise Http404("Invoice not found.")
+
+    if (
+        getattr(user, 'usertype', '') == 'distributor'
+        and invoice.distributor_id is not None
+        and invoice.distributor_id != user.id
+    ):
+        if is_fetch:
+            return JsonResponse({'error': 'You are not authorized to download this invoice.'}, status=403)
+        messages.error(request, "You are not authorized to download another distributor's invoice.")
+        return redirect('distributor_dashboard')
 
     stored_qr = get_stored_invoice_qr(invoice)
     qr_error = None

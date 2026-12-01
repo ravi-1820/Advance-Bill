@@ -6414,3 +6414,188 @@ class InvoicePDFDownloadButtonAndAlertsTests(TestCase):
             )
             self.assertEqual(resp.status_code, 500)
             self.assertEqual(resp.json()['error'], 'PDF generation failed. Please try again.')
+
+
+class BillingModelsAndRelationshipsTests(TestCase):
+    """
+    Task 2 (Database Models):
+    Verifies Customer, Invoice, and InvoiceItem models, relationships,
+    Decimal precision, quantity validation, unique invoice_number,
+    distributor ownership isolation, and non-destructive deletion behavior.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.dist_1 = User.objects.create(
+            name="Distributor One",
+            email="dist1_model@example.com",
+            password="hashedpassword",
+            distributor_id="DIST-M001",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.dist_2 = User.objects.create(
+            name="Distributor Two",
+            email="dist2_model@example.com",
+            password="hashedpassword",
+            distributor_id="DIST-M002",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.admin = User.objects.create(
+            name="Admin Model",
+            email="admin_model@example.com",
+            password="hashedpassword",
+            usertype="admin",
+            is_active=True,
+        )
+        self.customer = Customer.objects.create(
+            name="Arjun Desai",
+            email="arjun@example.com",
+            phone="9876509876",
+            address="Ring Road, Surat",
+        )
+        self.product_1 = Product.objects.create(
+            name="QR Standee",
+            category="Accessories",
+            price=Decimal("450.50"),
+            stock=50,
+            gst_rate=Decimal("18.00"),
+        )
+        self.product_2 = Product.objects.create(
+            name="POS Cable",
+            category="Hardware",
+            price=Decimal("199.25"),
+            stock=80,
+            gst_rate=Decimal("12.00"),
+        )
+
+    def test_1_customer_creation_and_retrieval(self):
+        fetched = Customer.objects.get(id=self.customer.id)
+        self.assertEqual(fetched.name, "Arjun Desai")
+        self.assertEqual(fetched.phone, "9876509876")
+        self.assertIsNotNone(fetched.created_at)
+        self.assertIsNotNone(fetched.updated_at)
+
+    def test_2_multiple_invoices_per_customer_and_multiple_items_per_invoice(self):
+        inv_1 = Invoice.objects.create(
+            customer=self.customer,
+            distributor=self.dist_1,
+            invoice_number="INV-MOD-001",
+            total_amount=Decimal("1100.25"),
+            payment_status="paid",
+        )
+        inv_2 = Invoice.objects.create(
+            customer=self.customer,
+            distributor=self.dist_1,
+            invoice_number="INV-MOD-002",
+            total_amount=Decimal("450.50"),
+            payment_status="pending",
+        )
+
+        item_1 = InvoiceItem.objects.create(
+            invoice=inv_1,
+            product=self.product_1,
+            quantity=2,
+            unit_price=Decimal("450.50"),
+            total_price=Decimal("901.00"),
+        )
+        item_2 = InvoiceItem.objects.create(
+            invoice=inv_1,
+            product=self.product_2,
+            quantity=1,
+            unit_price=Decimal("199.25"),
+            total_price=Decimal("199.25"),
+        )
+
+        self.assertEqual(self.customer.invoices.count(), 2)
+        self.assertEqual(inv_1.items.count(), 2)
+        self.assertEqual(self.product_1.invoice_items.first().id, item_1.id)
+        self.assertEqual(item_1.product_name, "QR Standee")
+        self.assertEqual(item_2.product_name, "POS Cable")
+        self.assertEqual(inv_1.total_amount, Decimal("1100.25"))
+        self.assertEqual(inv_2.customer_id, self.customer.id)
+
+    def test_3_invalid_quantity_and_duplicate_invoice_number_rejected(self):
+        from django.core.exceptions import ValidationError
+        from django.db import IntegrityError
+
+        inv = Invoice.objects.create(
+            customer=self.customer,
+            distributor=self.dist_1,
+            invoice_number="INV-UNIQ-100",
+            total_amount=Decimal("100.00"),
+        )
+        bad_item = InvoiceItem(
+            invoice=inv,
+            product=self.product_1,
+            quantity=0,
+            unit_price=Decimal("100.00"),
+            total_price=Decimal("0.00"),
+        )
+        with self.assertRaises(ValidationError):
+            bad_item.full_clean()
+
+        with self.assertRaises(IntegrityError):
+            Invoice.objects.create(
+                customer=self.customer,
+                distributor=self.dist_1,
+                invoice_number="INV-UNIQ-100",
+                total_amount=Decimal("200.00"),
+            )
+
+    def test_4_deleting_invoice_preserves_customer_and_products(self):
+        inv = Invoice.objects.create(
+            customer=self.customer,
+            distributor=self.dist_1,
+            invoice_number="INV-DEL-001",
+            total_amount=Decimal("450.50"),
+        )
+        InvoiceItem.objects.create(
+            invoice=inv,
+            product=self.product_1,
+            quantity=1,
+            unit_price=Decimal("450.50"),
+            total_price=Decimal("450.50"),
+        )
+        inv.delete()
+
+        self.assertTrue(Customer.objects.filter(id=self.customer.id).exists())
+        self.assertTrue(Product.objects.filter(id=self.product_1.id).exists())
+        self.assertEqual(InvoiceItem.objects.filter(invoice_id=inv.id).count(), 0)
+
+    def test_5_distributor_ownership_isolated_on_create_and_pdf_download(self):
+        session = self.client.session
+        session['user_id'] = self.dist_1.id
+        session['usertype'] = 'distributor'
+        session.save()
+
+        self.client.post(reverse('create_invoice'), {
+            'customer': str(self.customer.id),
+            'product': [str(self.product_1.id)],
+            'quantity': ['1'],
+            'gst': ['18'],
+            'discount': ['0'],
+        })
+        created_inv = Invoice.objects.order_by('-id').first()
+        self.assertEqual(created_inv.distributor_id, self.dist_1.id)
+        self.assertEqual(created_inv.items.first().product_name, "QR Standee")
+
+        # Distributor 2 cannot download Distributor 1's invoice
+        session2 = self.client.session
+        session2['user_id'] = self.dist_2.id
+        session2['usertype'] = 'distributor'
+        session2.save()
+        resp_forbidden = self.client.get(
+            reverse('download_invoice_pdf', args=[created_inv.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_forbidden.status_code, 403)
+
+        # Admin can still download
+        session_adm = self.client.session
+        session_adm['user_id'] = self.admin.id
+        session_adm['usertype'] = 'admin'
+        session_adm.save()
+        resp_admin = self.client.get(reverse('download_invoice_pdf', args=[created_inv.id]))
+        self.assertEqual(resp_admin.status_code, 200)
