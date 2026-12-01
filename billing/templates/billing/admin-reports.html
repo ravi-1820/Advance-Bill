@@ -585,8 +585,8 @@
         <!-- Page Header -->
         <div class="page-header">
             <div class="header-left">
-                <h1>Sales &amp; Analytics Reports</h1>
-                <p>Audited database analytics, invoice billing velocity, and product-level sales performance.</p>
+                <h1>Sales &amp; Billing Reports</h1>
+                <p>Track your total sales, collected payments, top-selling products, and invoice history.</p>
             </div>
 
             <div style="display: flex; align-items: center; gap: 10px;">
@@ -639,8 +639,8 @@
 
                 <!-- Active Filter Scope Indicator -->
                 <div>
-                    <span class="shadcn-badge" style="background: rgba(16, 185, 129, 0.1); color: var(--admin-accent); border-color: rgba(16, 185, 129, 0.25);">
-                        Scope: {{ active_filter_label }}
+                    <span class="shadcn-badge" style="background: var(--secondary); color: var(--primary); border-color: var(--border);">
+                        Showing: {{ active_filter_label }}
                     </span>
                 </div>
             </div>
@@ -687,7 +687,7 @@
                 </div>
                 <div class="metric-number">{{ total_invoices|default:"0" }}</div>
                 <div class="metric-foot">
-                    <span>Invoices generated within selected date range</span>
+                    <span>Invoices created in this date range</span>
                 </div>
             </div>
 
@@ -701,7 +701,7 @@
                 </div>
                 <div class="metric-number" style="color: var(--admin-accent);">₹ {{ total_amount_collected|default:total_sales|floatformat:2 }}</div>
                 <div class="metric-foot" style="color: var(--admin-accent);">
-                    <span>Successfully collected / paid amounts</span>
+                    <span>Total payments received from paid invoices</span>
                 </div>
             </div>
         </div>
@@ -710,10 +710,10 @@
         <div class="shadcn-card">
             <div class="card-header-styled">
                 <div>
-                    <h3>Top Selling Products Performance</h3>
-                    <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Aggregated product demand and gross revenue for the selected scope.</p>
+                    <h3>Top-Selling Products</h3>
+                    <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">See which products sold the most units and generated the highest revenue.</p>
                 </div>
-                <span class="shadcn-badge" style="color: var(--admin-accent);">Catalog Insights</span>
+                <span class="shadcn-badge" style="color: var(--admin-accent);">Product Summary</span>
             </div>
 
             <div class="table-wrap">
@@ -757,8 +757,8 @@
         <div class="shadcn-card">
             <div class="card-header-styled">
                 <div>
-                    <h3>Invoice Ledger Breakdown</h3>
-                    <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Comprehensive chronological log of audited customer invoices.</p>
+                    <h3>Invoice History</h3>
+                    <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Complete list of invoices matching your selected dates and search filter.</p>
                 </div>
                 <span style="font-size: 0.82rem; color: var(--text-muted);">
                     Showing <strong>{{ invoices.start_index|default:0 }}-{{ invoices.end_index|default:0 }}</strong> of <strong>{{ total_invoices }}</strong> invoices
@@ -771,11 +771,11 @@
                         <tr>
                             <th style="width: 140px;">Invoice #</th>
                             <th>Customer Name &amp; Phone</th>
-                            <th>Invoice Date &amp; Time</th>
-                            <th>Items Count</th>
-                            <th>Total Amount (₹)</th>
-                            <th>Payment Status</th>
-                            <th style="text-align: right; width: 120px;">PDF Export</th>
+                            <th>Date &amp; Time</th>
+                            <th>Items</th>
+                            <th>Total (₹)</th>
+                            <th>Status</th>
+                            <th style="text-align: right; width: 120px;">PDF</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -793,7 +793,7 @@
                                 </div>
                             </td>
                             <td style="font-size: 0.8rem; color: var(--text-muted);">
-                                {{ invoice.created_at|date:"M d, Y &bull; h:i A" }}
+                                {{ invoice.created_at|date:"d M Y, h:i A" }}
                             </td>
                             <td>
                                 <span class="shadcn-badge" style="font-size: 0.72rem;">

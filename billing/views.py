@@ -877,7 +877,24 @@ def admin_dashboard(request):
             messages.error(request, "Your account is inactive. Please contact administrator..!")
             return redirect('admin_login')
 
-        return render(request, 'billing/admin-dashboard.html', {'user': user})
+        total_revenue = Invoice.objects.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
+        total_invoices = Invoice.objects.count()
+        active_distributors = User.objects.filter(usertype='distributor', is_active=True).count()
+        total_products = Product.objects.count()
+        total_customers = Customer.objects.count()
+        recent_invoices = list(
+            Invoice.objects.select_related('customer', 'distributor').order_by('-created_at', '-id')[:6]
+        )
+
+        return render(request, 'billing/admin-dashboard.html', {
+            'user': user,
+            'total_revenue_display': _format_inr(total_revenue),
+            'total_invoices': total_invoices,
+            'active_distributors': active_distributors,
+            'total_products': total_products,
+            'total_customers': total_customers,
+            'recent_invoices': recent_invoices,
+        })
     except Exception:
         return redirect('admin_login')
 
