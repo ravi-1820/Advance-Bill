@@ -730,8 +730,8 @@
                             {% for invoice in recent_invoices %}
                             <tr style="border-bottom: 1px solid var(--border-color, #e9edef);">
                                 <td style="padding: 0.7rem 0.5rem; font-weight: 600; color: var(--admin-accent);">{{ invoice.invoice_number }}</td>
-                                <td style="padding: 0.7rem 0.5rem;">{{ invoice.customer.name|default:"Walk-in Customer" }}</td>
-                                <td style="padding: 0.7rem 0.5rem; color: var(--text-muted);">{{ invoice.distributor.name|default:invoice.distributor.email|default:"—" }}</td>
+                                <td style="padding: 0.7rem 0.5rem;">{% if invoice.customer %}{{ invoice.customer.name|default:"Walk-in Customer" }}{% else %}Walk-in Customer{% endif %}</td>
+                                <td style="padding: 0.7rem 0.5rem; color: var(--text-muted);">{% if invoice.distributor %}{{ invoice.distributor.name|default:invoice.distributor.email|default:"—" }}{% else %}—{% endif %}</td>
                                 <td style="padding: 0.7rem 0.5rem; color: var(--text-muted);">{{ invoice.created_at|date:"d M Y, h:i A" }}</td>
                                 <td style="padding: 0.7rem 0.5rem; text-align: right; font-weight: 600;">₹ {{ invoice.total_amount|floatformat:2 }}</td>
                             </tr>
