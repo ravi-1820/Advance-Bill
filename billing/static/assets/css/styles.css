@@ -1,60 +1,135 @@
 /* ==========================================================================
-   ADVANCE BILLING SYSTEM WITH QR - CLEAN & UNIFIED DESIGN SYSTEM
+   ADVANCE BILLING SYSTEM WITH QR - WHATSAPP-INSPIRED GREEN DESIGN SYSTEM
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap');
 
-:root {
-    /* Base Dark Theme Palette (Shadcn Zinc/Slate System) */
-    --bg-main: #09090b;
-    --card-bg: #121215;
-    --card-elevated: #18181b;
-    --border: #27272a;
-    --border-hover: #3f3f46;
-    --text-primary: #f4f4f5;
-    --text-muted: #a1a1aa;
-    --text-dim: #71717a;
+:root,
+body.theme-light {
+    /* Official WhatsApp-Inspired Light Theme Tokens */
+    --card: #ffffff;
+    --ring: #25d366;
+    --input: #e9edef;
+    --muted: #f0f2f5;
+    --accent: #25d366;
+    --border: #e9edef;
+    --radius: 1rem;
+    --chart-1: #25d366;
+    --chart-2: #075e54;
+    --chart-3: #128c7e;
+    --chart-4: #34b7f1;
+    --chart-5: #00a884;
+    --popover: #ffffff;
+    --primary: #075e54;
+    --sidebar: #ffffff;
+    --secondary: #e7f8f0;
+    --background: #f0f2f5;
+    --foreground: #111b21;
+    --destructive: #ea4335;
+    --sidebar-accent: #e7f8f0;
+    --sidebar-border: #e9edef;
+    --card-foreground: #111b21;
+    --muted-foreground: #667781;
+    --accent-foreground: #ffffff;
+    --popover-foreground: #111b21;
+    --primary-foreground: #ffffff;
+    --sidebar-foreground: #111b21;
+    --secondary-foreground: #075e54;
 
-    /* Distributor Color Accent (Blue & Sky) */
-    --dist-primary: #3b82f6;
-    --dist-hover: #2563eb;
-    --dist-glow: rgba(59, 130, 246, 0.2);
-    --dist-accent: #0ea5e9;
+    /* Unified Semantic Aliases */
+    --bg-main: var(--background);
+    --card-bg: var(--card);
+    --card-elevated: var(--muted);
+    --border-hover: #d1d7db;
+    --text-primary: var(--foreground);
+    --text-muted: var(--muted-foreground);
+    --text-dim: #8696a0;
 
-    /* Admin Color Accent (Emerald & Mint) */
-    --admin-primary: #10b981;
-    --admin-hover: #059669;
-    --admin-glow: rgba(16, 185, 129, 0.2);
-    --admin-accent: #34d399;
+    --dist-primary: #075e54;
+    --dist-hover: #128c7e;
+    --dist-glow: rgba(37, 211, 102, 0.16);
+    --dist-accent: #128c7e;
 
-    /* Active Dynamic Theme Tokens */
-    --primary: var(--dist-primary);
-    --primary-hover: var(--dist-hover);
-    --primary-glow: var(--dist-glow);
-    --accent: var(--dist-accent);
+    --admin-primary: #075e54;
+    --admin-hover: #128c7e;
+    --admin-glow: rgba(37, 211, 102, 0.16);
+    --admin-accent: #00a884;
+
+    --primary-hover: #128c7e;
+    --primary-glow: rgba(37, 211, 102, 0.18);
+    --badge-bg: var(--secondary);
+    --badge-text: var(--secondary-foreground);
+    --ring-color: rgba(37, 211, 102, 0.3);
 
     /* Fonts & Structure */
     --font-head: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    --radius-sm: 6px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: var(--radius);
+    --transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Light Theme Overrides */
-body.theme-light {
-    --bg-main: #f8fafc;
-    --card-bg: #ffffff;
-    --card-elevated: #f1f5f9;
-    --border: #e2e8f0;
-    --border-hover: #cbd5e1;
-    --text-primary: #0f172a;
-    --text-muted: #64748b;
-    --text-dim: #94a3b8;
+/* Official WhatsApp-Inspired Dark Theme Tokens */
+.dark,
+html.dark,
+body.dark {
+    --card: #1f2c34;
+    --ring: #00a884;
+    --input: #2a3942;
+    --muted: #182229;
+    --accent: #25d366;
+    --border: #2a3942;
+    --radius: 1rem;
+    --chart-1: #25d366;
+    --chart-2: #00a884;
+    --chart-3: #128c7e;
+    --chart-4: #34b7f1;
+    --chart-5: #075e54;
+    --popover: #1f2c34;
+    --primary: #00a884;
+    --sidebar: #111b21;
+    --secondary: #12332a;
+    --background: #0b141a;
+    --foreground: #e9edef;
+    --destructive: #ea4335;
+    --sidebar-accent: #12332a;
+    --sidebar-border: #2a3942;
+    --card-foreground: #e9edef;
+    --muted-foreground: #8696a0;
+    --accent-foreground: #111b21;
+    --popover-foreground: #e9edef;
+    --primary-foreground: #111b21;
+    --sidebar-foreground: #e9edef;
+    --secondary-foreground: #00a884;
+
+    /* Unified Dark Aliases */
+    --bg-main: var(--background);
+    --card-bg: var(--card);
+    --card-elevated: var(--muted);
+    --border-hover: #3b4a54;
+    --text-primary: var(--foreground);
+    --text-muted: var(--muted-foreground);
+    --text-dim: #667781;
+
+    --dist-primary: #00a884;
+    --dist-hover: #25d366;
+    --dist-glow: rgba(0, 168, 132, 0.2);
+    --dist-accent: #25d366;
+
+    --admin-primary: #00a884;
+    --admin-hover: #25d366;
+    --admin-glow: rgba(0, 168, 132, 0.2);
+    --admin-accent: #25d366;
+
+    --primary-hover: #25d366;
+    --primary-glow: rgba(0, 168, 132, 0.22);
+    --badge-bg: var(--secondary);
+    --badge-text: var(--secondary-foreground);
+    --ring-color: rgba(0, 168, 132, 0.35);
 }
 
-/* Theme Variant Classes */
+/* Theme Variant Classes (Unified Green Identity) */
 body.mode-admin, body.theme-admin {
     --primary: var(--admin-primary);
     --primary-hover: var(--admin-hover);
@@ -77,6 +152,10 @@ body.mode-distributor, body.theme-distributor {
     font-family: var(--font-body);
 }
 
+html, body {
+    overflow-x: hidden;
+}
+
 body {
     background-color: var(--bg-main);
     color: var(--text-primary);
@@ -84,10 +163,10 @@ body {
     display: flex;
     flex-direction: column;
     position: relative;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    transition: background-color 0.2s ease, color 0.2s ease;
     background-image: 
-        radial-gradient(circle at 10% 20%, rgba(37, 99, 235, 0.07) 0%, transparent 40%),
-        radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.06) 0%, transparent 40%);
+        radial-gradient(circle at 10% 18%, rgba(37, 211, 102, 0.06) 0%, transparent 42%),
+        radial-gradient(circle at 90% 82%, rgba(7, 94, 84, 0.05) 0%, transparent 42%);
 }
 
 /* Top Navigation Bar */
@@ -230,12 +309,12 @@ body.theme-light .auth-card {
     flex-direction: column;
     justify-content: space-between;
     position: relative;
-    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    background: linear-gradient(145deg, #075e54 0%, #128c7e 55%, #0b3d36 100%);
     color: #ffffff;
 }
 
 .mode-admin .hero-section {
-    background: linear-gradient(135deg, #064e3b 0%, #022c22 100%);
+    background: linear-gradient(145deg, #075e54 0%, #0b3d36 100%);
 }
 
 .hero-tag {
@@ -1099,3 +1178,180 @@ body.theme-light .toast-close-btn:hover {
     border-bottom: 1px solid var(--border);
 }
 
+
+
+/* ==========================================================================
+   WHATSAPP-INSPIRED UNIFIED COMPONENT OVERRIDES (LIGHT & DARK)
+   ========================================================================== */
+
+body.theme-light .top-navbar,
+body.theme-light .top-header {
+    background: var(--card) !important;
+    border-color: var(--border) !important;
+}
+
+body.dark .top-navbar,
+body.dark .top-header {
+    background: var(--sidebar) !important;
+    border-color: var(--border) !important;
+}
+
+.shadcn-card,
+.metric-card,
+.panel-card,
+.app-card,
+.invoice-card,
+.auth-card-admin,
+.auth-card-dist,
+.registration-card {
+    background: var(--card) !important;
+    color: var(--card-foreground) !important;
+    border-color: var(--border) !important;
+    border-radius: var(--radius) !important;
+}
+
+.meta-subcard,
+.summary-box,
+.qr-preview-card {
+    background: var(--muted) !important;
+    color: var(--foreground) !important;
+    border-color: var(--border) !important;
+}
+
+/* Form Controls */
+.form-control,
+.form-select,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+    background-color: var(--card) !important;
+    color: var(--foreground) !important;
+    border-color: var(--input) !important;
+}
+
+body.dark .form-control,
+body.dark .form-select,
+body.dark input[type="text"],
+body.dark input[type="email"],
+body.dark input[type="password"],
+body.dark input[type="number"],
+body.dark input[type="date"],
+body.dark select,
+body.dark textarea {
+    background-color: var(--muted) !important;
+    color: var(--foreground) !important;
+    border-color: var(--border) !important;
+}
+
+.form-control:focus,
+.form-select:focus,
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--ring) !important;
+    box-shadow: 0 0 0 3px var(--ring-color) !important;
+    outline: none !important;
+}
+
+/* Primary & Secondary Buttons */
+.btn-primary,
+.btn-shadcn.btn-primary {
+    background: var(--primary) !important;
+    color: var(--primary-foreground) !important;
+    border-color: var(--primary) !important;
+}
+
+.btn-primary:hover,
+.btn-shadcn.btn-primary:hover {
+    background: var(--primary-hover) !important;
+    border-color: var(--primary-hover) !important;
+}
+
+.btn-secondary,
+.btn-shadcn.btn-secondary,
+.theme-toggle-btn {
+    background: var(--secondary) !important;
+    color: var(--secondary-foreground) !important;
+    border: 1px solid var(--border) !important;
+}
+
+.btn-destructive,
+.btn-danger {
+    background: var(--destructive) !important;
+    color: #ffffff !important;
+    border-color: var(--destructive) !important;
+}
+
+/* Active Nav Pills */
+.nav-pill.active,
+.route-nav-pills .nav-pill.active {
+    background: var(--secondary) !important;
+    color: var(--secondary-foreground) !important;
+    border-color: var(--accent) !important;
+}
+
+/* Tables */
+.shadcn-table th,
+.invoice-table th,
+table thead th {
+    background: var(--muted) !important;
+    color: var(--muted-foreground) !important;
+    border-color: var(--border) !important;
+}
+
+.shadcn-table td,
+.invoice-table td,
+table tbody td {
+    color: var(--foreground) !important;
+    border-color: var(--border) !important;
+}
+
+.shadcn-table tbody tr:hover,
+.invoice-table tbody tr:hover {
+    background: var(--secondary) !important;
+}
+
+/* Light-mode text-white safeguard for dark-authored Bootstrap sections */
+body.theme-light .invoice-card .text-white,
+body.theme-light .app-card .text-white,
+body.theme-light .shadcn-card .text-white {
+    color: var(--foreground) !important;
+}
+
+body.theme-light .text-muted,
+body.dark .text-muted {
+    color: var(--muted-foreground) !important;
+}
+
+/* Modal & Popover */
+.modal-content,
+.dropdown-menu {
+    background: var(--popover) !important;
+    color: var(--popover-foreground) !important;
+    border-color: var(--border) !important;
+}
+
+/* Responsive Overflow Safeguards */
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+    .nav-inner {
+        flex-wrap: wrap;
+        padding: 0.75rem 1rem !important;
+    }
+    .dashboard-container,
+    .page-container {
+        padding: 1rem !important;
+    }
+    .metrics-grid {
+        grid-template-columns: 1fr !important;
+    }
+}

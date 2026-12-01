@@ -7,28 +7,37 @@ const App = (function () {
     let timerId = null;
 
     /**
-     * Initialize Theme Preference on Load
+     * Initialize Theme Preference on Load (WhatsApp-Inspired Light & Dark Theme)
      */
-    function initTheme() {
-        const savedTheme = localStorage.getItem('theme_pref') || 'dark';
-        if (savedTheme === 'light') {
-            document.body.classList.add('theme-light');
-            updateThemeBtnIcon('☀️ Light');
-        } else {
+    function applyThemeMode(mode) {
+        const isDark = mode === 'dark';
+        if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.body.classList.add('dark');
             document.body.classList.remove('theme-light');
             updateThemeBtnIcon('🌙 Dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+            document.body.classList.remove('dark');
+            document.body.classList.add('theme-light');
+            updateThemeBtnIcon('☀️ Light');
         }
+    }
+
+    function initTheme() {
+        const savedTheme = localStorage.getItem('theme_pref') || 'light';
+        applyThemeMode(savedTheme);
     }
 
     /**
      * Toggle Light / Dark Theme Mode
      */
     function toggleTheme() {
-        const isLight = document.body.classList.toggle('theme-light');
-        const modeName = isLight ? 'light' : 'dark';
-        localStorage.setItem('theme_pref', modeName);
-        updateThemeBtnIcon(isLight ? '☀️ Light' : '🌙 Dark');
-        toast(`Switched to ${isLight ? 'Light' : 'Dark'} Mode`);
+        const currentlyDark = document.body.classList.contains('dark') || !document.body.classList.contains('theme-light');
+        const nextMode = currentlyDark ? 'light' : 'dark';
+        localStorage.setItem('theme_pref', nextMode);
+        applyThemeMode(nextMode);
+        showToast(`Switched to ${nextMode === 'light' ? 'Light' : 'Dark'} Mode`, 'info');
     }
 
     function updateThemeBtnIcon(text) {
