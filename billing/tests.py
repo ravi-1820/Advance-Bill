@@ -6913,3 +6913,127 @@ class SidebarNavigationAndDashboardUITests(TestCase):
             self.assertIn(token, css)
         for token in ['initSidebar', 'sidebar-toggle-btn', 'sidebar-mobile-open', 'sidebar_collapsed']:
             self.assertIn(token, js)
+
+
+class DistributorProfileUpgradeTests(TestCase):
+    """
+    Task: Upgrade Distributor Profile Page to Premium SaaS UI/UX.
+    Verifies real DB Business Overview aggregations, distributor data isolation,
+    Security & Activity real records/empty state, Quick Actions URLs,
+    Edit Profile persistence, and access control.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.dist_1 = User.objects.create_user(
+            email="prof_dist1@example.com",
+            password="DistPassword123!",
+            name="Ravi Kumar",
+            company_name="x-byte",
+            phone="9016141860",
+            distributor_id="DIST-19835",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.dist_2 = User.objects.create_user(
+            email="prof_dist2@example.com",
+            password="DistPassword123!",
+            name="Other Dist",
+            company_name="Other Corp",
+            phone="9000000099",
+            distributor_id="DIST-99999",
+            usertype="distributor",
+            is_active=True,
+        )
+        self.admin = User.objects.create_superuser(
+            email="prof_admin@example.com",
+            password="AdminPassword123!",
+            name="Admin",
+        )
+        self.cust_1 = Customer.objects.create(name="Customer A", phone="9111111111")
+        self.cust_2 = Customer.objects.create(name="Customer B", phone="9222222222")
+        self.product = Product.objects.create(
+            name="POS Scanner",
+            category="Hardware",
+            price=Decimal("1000.00"),
+            stock=10,
+        )
+        Invoice.objects.create(
+            customer=self.cust_1,
+            distributor=self.dist_1,
+            invoice_number="INV-PROF-01",
+            total_amount=Decimal("78450.00"),
+            payment_status="paid",
+        )
+        Invoice.objects.create(
+            customer=self.cust_2,
+            distributor=self.dist_2,
+            invoice_number="INV-PROF-OTHER",
+            total_amount=Decimal("99999.00"),
+            payment_status="paid",
+        )
+
+    def _login(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['usertype'] = user.usertype
+        session.save()
+
+    def test_1_profile_displays_real_distributor_data_and_isolated_metrics(self):
+        self._login(self.dist_1)
+        resp = self.client.get(reverse('distributor_profile'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+
+        self.assertIn("Ravi Kumar", html)
+        self.assertIn("prof_dist1@example.com", html)
+        self.assertIn("DIST-19835", html)
+        self.assertIn("78,450.00", html)
+        self.assertIn("INV-PROF-01", html)
+        # Other distributor's invoice/sales must NOT appear
+        self.assertNotIn("INV-PROF-OTHER", html)
+        self.assertNotIn("99,999.00", html)
+
+        # Quick actions URLs
+        self.assertIn(reverse('create_invoice'), html)
+        self.assertIn(reverse('invoice_list'), html)
+        self.assertIn(reverse('scan_qr_invoice'), html)
+        self.assertIn(reverse('product_list'), html)
+
+    def test_2_profile_empty_activity_state_when_no_invoices(self):
+        dist_empty = User.objects.create_user(
+            email="prof_empty@example.com",
+            password="DistPassword123!",
+            name="Empty Dist",
+            phone="9123400000",
+            usertype="distributor",
+        )
+        self._login(dist_empty)
+        resp = self.client.get(reverse('distributor_profile'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn("0.00", html)
+        self.assertIn("No recent invoice activity", html)
+
+    def test_3_edit_profile_persists_changes_and_preserves_protected_fields(self):
+        self._login(self.dist_1)
+        resp = self.client.post(reverse('distributor_profile'), {
+            'name': 'Ravi K. Patel',
+            'email': 'ravi.updated@example.com',
+            'phone': '9016141861',
+            'company_name': 'x-byte Technologies',
+            'distributor_id': 'HACKED-ID',
+            'usertype': 'admin',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.dist_1.refresh_from_db()
+        self.assertEqual(self.dist_1.name, 'Ravi K. Patel')
+        self.assertEqual(self.dist_1.email, 'ravi.updated@example.com')
+        self.assertEqual(self.dist_1.company_name, 'x-byte Technologies')
+        self.assertEqual(self.dist_1.distributor_id, 'DIST-19835')
+        self.assertEqual(self.dist_1.usertype, 'distributor')
+
+    def test_4_access_control_blocks_anonymous_and_admin(self):
+        self.assertEqual(self.client.get(reverse('distributor_profile')).status_code, 302)
+        self._login(self.admin)
+        self.assertEqual(self.client.get(reverse('distributor_profile')).status_code, 302)

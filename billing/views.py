@@ -308,6 +308,27 @@ def distributor_dashboard(request):
 
 
 @csrf_exempt
+def _format_inr(amount):
+    """Format Decimal amount using Indian numbering commas (e.g. 78,450.00)."""
+    val = Decimal(str(amount or '0.00')).quantize(Decimal('0.01'))
+    sign = '-' if val < 0 else ''
+    s = f"{abs(val):.2f}"
+    whole, dec = s.split('.')
+    if len(whole) <= 3:
+        formatted = whole
+    else:
+        last3 = whole[-3:]
+        rest = whole[:-3]
+        parts = []
+        while len(rest) > 2:
+            parts.append(rest[-2:])
+            rest = rest[:-2]
+        if rest:
+            parts.append(rest)
+        formatted = ','.join(reversed(parts)) + ',' + last3
+    return f"{sign}{formatted}.{dec}"
+
+
 def distributor_profile(request):
     try:
         user_id = request.session.get('user_id')
@@ -315,6 +336,30 @@ def distributor_profile(request):
             return redirect('distributor_login')
 
         user = User.objects.get(id=user_id, usertype='distributor')
+
+        def build_profile_context(is_edit=False):
+            dist_invoices = Invoice.objects.filter(distributor=user)
+            agg = dist_invoices.aggregate(
+                total_sales=Sum('total_amount'),
+                total_invoices=Count('id'),
+            )
+            total_sales_val = agg['total_sales'] or Decimal('0.00')
+            total_invoices_cnt = agg['total_invoices'] or 0
+            total_customers_cnt = Customer.objects.filter(invoices__distributor=user).distinct().count()
+            total_products_cnt = Product.objects.count()
+            recent_invoices = list(
+                dist_invoices.select_related('customer').order_by('-created_at', '-id')[:3]
+            )
+            return {
+                'user': user,
+                'profile': user,
+                'is_edit_mode': is_edit,
+                'total_sales_display': _format_inr(total_sales_val),
+                'total_invoices': total_invoices_cnt,
+                'total_customers': total_customers_cnt,
+                'total_products': total_products_cnt,
+                'recent_invoices': recent_invoices,
+            }
 
         if request.method == 'POST':
             name = request.POST.get('name', '').strip()
@@ -324,36 +369,36 @@ def distributor_profile(request):
 
             if not name:
                 messages.error(request, "Please enter your full name.")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             if not email:
                 messages.error(request, "Please enter your email address.")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             if '@' not in email or '.' not in email:
                 messages.error(request, "Please enter a valid email address.")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             if User.objects.filter(email=email).exclude(id=user.id).exists():
                 messages.error(request, "An account with this email address already exists.")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             if not phone:
                 messages.error(request, "Please enter your phone number.")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             clean_phone = ''.join(c for c in phone if c.isdigit())
             if len(clean_phone) < 10:
                 messages.error(request, "Please enter a valid phone number (at least 10 digits).")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             if User.objects.filter(phone=phone).exclude(id=user.id).exists():
                 messages.error(request, "An account with this phone number already exists.")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             if not company_name:
                 messages.error(request, "Please enter your company / outlet name.")
-                return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user, 'is_edit_mode': True})
+                return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=True))
 
             user.name = name
             user.email = email
@@ -367,7 +412,7 @@ def distributor_profile(request):
             messages.success(request, "Profile updated successfully!")
             return redirect('distributor_profile')
 
-        return render(request, 'billing/distributor-profile.html', {'user': user, 'profile': user})
+        return render(request, 'billing/distributor-profile.html', build_profile_context(is_edit=False))
     except User.DoesNotExist:
         messages.error(request, "Access restricted to Distributors only..!")
         return redirect('distributor_login')
